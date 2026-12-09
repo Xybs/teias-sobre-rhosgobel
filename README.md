@@ -20,6 +20,7 @@ O app é um único arquivo: `index.html`, sem build e sem dependências além da
 ## O que o app faz
 
 - Mapa de hexágonos com as peças pelo número oficial (`203A`, `207A`…), fichas de busca, pessoa, ameaça e exploração, escuridão, inimigos e heróis
+- Fichas, inimigos e heróis com ilustrações próprias em SVG, no estilo de ficha de papelão
 - Arrastar e dar zoom no mapa; tocar num herói ou inimigo e depois num espaço para movê-lo
 - Fichas com a ação do herói antes do evento (Buscar, Conversar, Soltar, Destruir), testes com Passar/Falhar e testes cumulativos
 - Ativação dos inimigos no formato oficial (`Mover 3: Ataque Aragorn (ou o herói mais próximo)`), com ataques que variam o atributo que nega
@@ -56,4 +57,4 @@ Para usar um Chrome já instalado, defina `CHROME` com o caminho dele.
 
 ## Créditos
 
-Aventura de fã, sem fins comerciais. *Jornadas na Terra-média* é da Fantasy Flight Games; a edição brasileira é da Galápagos. Os nomes de termos e inimigos seguem a tradução oficial em português. Nenhuma arte ou texto do app oficial está incluído aqui.
+Aventura de fã, sem fins comerciais. *Jornadas na Terra-média* é da Fantasy Flight Games; a edição brasileira é da Galápagos. Os nomes de termos e inimigos seguem a tradução oficial em português. Nenhuma arte ou texto do app oficial está incluído aqui: as ilustrações das fichas foram desenhadas para este projeto.

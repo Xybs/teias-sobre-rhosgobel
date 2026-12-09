@@ -121,7 +121,10 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .hx{fill:transparent;stroke:none}
 .hx.on{fill:rgba(216,178,90,.07);stroke:rgba(216,178,90,.4);stroke-width:1}
 .hx.on:hover{fill:rgba(216,178,90,.22)}
-.it{cursor:pointer}.it:focus{outline:none}.it:focus-visible>circle:nth-of-type(2){stroke:#fff;stroke-width:3}
+.it{cursor:pointer}.it:focus{outline:none}.it:focus-visible{filter:drop-shadow(0 0 2.5px #fff) drop-shadow(0 0 2px #fff)}
+.ini.lt{fill:#fff;opacity:.35}
+.shd{display:flex;align-items:center;gap:14px;margin-bottom:12px}.shd h2{margin:2px 0 0}
+.simg{flex:none;width:68px;height:68px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
 .cnt{font-size:10px;font-weight:700;fill:#5a1a14}
 .gtag{font-size:11px;font-weight:700;fill:#f4e6d6;paint-order:stroke;stroke:#000;stroke-width:3}
 .ini{font-family:Cinzel,Georgia,serif!important;font-weight:700;fill:#1a140c}
@@ -129,7 +132,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 @keyframes fresh{50%{opacity:.45}}
 .party{position:absolute;left:8px;top:8px;display:grid;gap:6px;z-index:2}
 .pp{display:flex;align-items:center;gap:7px;height:42px;padding:0 12px 0 4px;border-radius:21px;border:1px solid rgba(255,255,255,.14);background:rgba(12,16,12,.8);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
-.pp b{flex:none;width:34px;height:34px;border-radius:50%;background:var(--c);color:#1a140c;display:grid;place-items:center;font-family:Cinzel,serif;font-size:14px}
+.pp b{flex:none;width:34px;height:34px;border-radius:50%;background:radial-gradient(circle at 42% 36%,rgba(255,255,255,.55),var(--c) 30%,var(--c));box-shadow:inset 0 0 0 2px #b08a35,inset 0 0 0 3px rgba(0,0,0,.25);color:#1a140c;display:grid;place-items:center;font-family:Cinzel,serif;font-size:14px;text-shadow:0 1px 0 rgba(255,255,255,.35)}
 .pp span{font-size:13px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pp .lp{display:grid;color:var(--gold)}.pp .lp svg{width:16px;height:16px}
 .pp.sel{border-color:#fff;box-shadow:0 0 0 1px #fff}.pp.off{opacity:.45}.pp.off b{filter:grayscale(1)}
@@ -142,9 +145,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 .ec{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:150px;max-width:230px;padding:6px 12px 6px 6px;border-radius:12px;border:1px solid var(--line);background:var(--pan);text-align:left}
 .ec.boss{border-color:#6b4a8f;background:linear-gradient(160deg,#241c30,var(--pan))}
 .ec.sel{border-color:#fff}
-.ei{flex:none;width:40px;height:40px;border-radius:50%;background:#5a1a14;color:#f4e6d6;display:grid;place-items:center;border:1.5px solid #e9b8a6}
-.ec.boss .ei{background:#3a1d4f;border-color:var(--gold)}
-.ei svg{width:26px;height:26px}
+.ei{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;border:2.5px solid #c9563c;box-shadow:0 2px 4px rgba(0,0,0,.5);overflow:hidden}
+.ec.boss .ei{border-color:#b48ae0}
+.ei svg{width:100%;height:100%;display:block}
 .en{display:grid;gap:2px;min-width:0}
 .en b{font-family:Cinzel,serif;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .en small{color:var(--mut);font-size:12px;white-space:nowrap}
@@ -622,13 +625,13 @@ const MORL = [
 /* monta um ataque no formato do app: texto, dano e medo, atributo que nega e efeito extra */
 const attackOf = (g, kick, target) => {
   const d = EN[g.kind];
-  if (g.kind === 'morlith') { const m = MORL[g.step % 3]; g.step++; return {kick, title:'Morlíth · ' + m.t, story:[m.f], notes:[{c:'warn', t:(target ? target + ': ' : '') + m.l}]}; }
+  if (g.kind === 'morlith') { const m = MORL[g.step % 3]; g.step++; return {kick, title:'Morlíth · ' + m.t, img:'en-morlith', story:[m.f], notes:[{c:'warn', t:(target ? target + ': ' : '') + m.l}]}; }
   const a = pick(d.atk), extra = g.hp.length - 1, cb = d.capataz && capatazAlive() ? 1 : 0;
   const dmg = d.dmg + extra + cb, fear = d.fear || 0;
   const n = [{c:'warn', t:`${dmg} dano${fear ? `, ${fear} medo` : ''}. Negado por ${a.n}.` + (a.x ? ' ' + a.x : '')}];
   if (extra || cb) n.push({c:'', t:'Já somado:' + (extra ? ` +${extra} pelas figuras extras do grupo` : '') + (extra && cb ? ' e' : '') + (cb ? ' +1 do Orc Capataz' : '') + '.'});
   if (g.kind === 'spider' && S.f.portador != null) n.push({c:'', t:'Se o alvo for o Portador do Fogo Pardo, sofre 1 dano a menos.'});
-  return {kick, title:gname(g) + (target ? ' ataca ' + target : ''), story:[a.f], notes:n};
+  return {kick, title:gname(g) + (target ? ' ataca ' + target : ''), img:'en-' + g.kind, story:[a.f], notes:n};
 };
 const moveLine = (g, target) => {
   const d = EN[g.kind], ign = d.ign ? ', ignorando terreno e bordas pretas' : '';
@@ -646,10 +649,10 @@ const actSheet = g => {
     const times = S.h >= 4 ? 2 : 1, lines = [];
     for (let i = 0; i < times; i++) { const m = MORL[(g.step + i) % 3]; lines.push({c:'warn', t:`${m.t}: ${m.l}`}); }
     g.step += times;
-    return {kick, title:'Morlíth', notes:[{c:'', t:`Morlíth não se move. Ela ataca heróis na ${pc('T8')} e evita o Portador enquanto houver outro alvo.`}, ...lines]};
+    return {kick, title:'Morlíth', img:'en-morlith', notes:[{c:'', t:`Morlíth não se move. Ela ataca heróis na ${pc('T8')} e evita o Portador enquanto houver outro alvo.`}, ...lines]};
   }
   const target = pick(alive().map(h => h.name).concat(alive().length ? [] : ['o herói mais próximo']));
-  return {kick, title:gname(g) + (g.hp.length > 1 ? ` · ${g.hp.length} figuras` : ''), notes:[{c:'inst', t:moveLine(g, target)}],
+  return {kick, title:gname(g) + (g.hp.length > 1 ? ` · ${g.hp.length} figuras` : ''), img:'en-' + g.kind, notes:[{c:'inst', t:moveLine(g, target)}],
     choices:[
       {label:'Atacar', primary:true, fn:() => show(attackOf(g, kick, target))},
       {label:'Sem alvo', fn:() => show({kick, title:gname(g), notes:[{c:'inst', t:altLine(g)}, {c:'', t:'O inimigo pode atacar agora?'}], choices:[
@@ -672,7 +675,7 @@ const shadowPhase = () => {
   show({kick:`Rodada ${S.round}`, title:'Fase da Sombra', notes:[{c:'', t: S.groups.length ? 'Os inimigos se ativam. Resolva cada ativação na ordem.' : 'Não há inimigos no mapa.'}]});
   S.groups.filter(g => g.hp.length).forEach(g => show(actSheet(g)));
   const darks = Object.entries(S.tiles).filter(([, t]) => t.dark);
-  if (darks.length) show({kick:'Fase da Sombra', title:'Etapa da Escuridão', notes:[
+  if (darks.length) show({kick:'Fase da Sombra', title:'Etapa da Escuridão', img:'tk-dark', notes:[
     {c:'warn', t:'Cada herói na escuridão sofre 2 medo; negado por Espírito.'},
     {c:'', t:'Na escuridão: ' + darks.map(([id, t]) => t.darkAll ? `a ${pc(id)} inteira` : `os espaços com ficha de escuridão na ${pc(id)}`).join('; ') + '.'},
     ...(S.f.portador != null ? [{c:'', t:'O espaço do Portador do Fogo Pardo não está na escuridão.'}] : [])]});
@@ -686,7 +689,7 @@ const KW = [['pierce','Perfurar'],['sunder','Rachar'],['smite','Castigar'],['let
 const attackSheet = g => {
   const d = EN[g.kind];
   let hits = 0, idx = 0; const kw = {};
-  const o = {kick:'Atacar', title:gname(g), dismiss:true, custom:true};
+  const o = {kick:'Atacar', title:gname(g), img:'en-' + g.kind, dismiss:true, custom:true};
   o.html = () => `
     <p class="note">${d.sorc ? 'Feitiçaria ' + d.sorc : 'Armadura ' + armorOf(g)} · vida ${g.hp.join(', ')}${d.boss ? ' · não sofre letal' : ''}</p>
     ${g.hp.length > 1 ? `<div class="lbl">Qual figura?</div><div class="pick" id="fp">${g.hp.map((h, i) => `<button data-i="${i}" aria-pressed="${i === idx}">Figura ${i + 1} · vida ${h}</button>`).join('')}</div>` : ''}
@@ -802,7 +805,7 @@ function drawSheet() {
   }
   scr.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(o.title || '')}">
     ${o.dismiss ? `<button class="ib x" id="sx" aria-label="Fechar">${IC.close}</button>` : ''}
-    <div class="kick">${esc(o.kick || '')}</div><h2>${esc(o.title || '')}</h2>${body}</div>`;
+    ${o.img ? `<div class="shd">${artSvg(o.img, 'simg')}<div><div class="kick">${esc(o.kick || '')}</div><h2>${esc(o.title || '')}</h2></div></div>` : `<div class="kick">${esc(o.kick || '')}</div><h2>${esc(o.title || '')}</h2>`}${body}</div>`;
   const el = scr.firstElementChild;
   const sx = el.querySelector('#sx'); if (sx) sx.onclick = () => { if (armed) U.pop(); armed = false; Q.length = 0; finish(); };
   const sb = el.querySelector('[data-say]'); if (sb) sb.onclick = () => { tts.speak((o.story || []).join(' '), {language:'pt-BR'}).catch(() => {}); };
@@ -973,7 +976,7 @@ const mapSVG = () => {
     labels += `<g class="plate" transform="translate(${top[0].toFixed(1)} ${(top[1] - HR * .62).toFixed(1)})"><rect x="${(-w / 2).toFixed(1)}" y="-8" width="${w.toFixed(1)}" height="15" rx="4" fill="#0d110e" fill-opacity=".72"/><text text-anchor="middle" y="3.4">${esc(txt)}</text></g>`;
     // escuridão
     const dks = st.darkAll ? keysOf(id) : (st.dark ? (st.dk || []) : []);
-    dks.forEach(k => { const [x, y] = ctr(k); over += `<g pointer-events="none"><polygon points="${PT(corners(x, y, HR - 1))}" fill="url(#dkg)"/>${icoAt(IC.dark, x + HR * .52, y - HR * .5, 11, '#cfc6ff')}</g>`; });
+    dks.forEach(k => { const [x, y] = ctr(k); over += `<g pointer-events="none"><polygon points="${PT(corners(x, y, HR - 1))}" fill="url(#dkg)"/>${useArt('tk-dark', x + HR * .5, y - HR * .48, HR * .44)}</g>`; });
   }
   // itens por espaço: fichas, inimigos, heróis
   const items = {};
@@ -989,20 +992,20 @@ const mapSVG = () => {
     list.forEach((it, n) => {
       const x = cx + sl[n][0] * HR, y = cy + sl[n][1] * HR;
       if (it.kind === 'tok' || it.kind === 'ex') {
-        const type = it.kind === 'ex' ? 'explore' : it.t.type, [bg, fg, nm] = TOKC[type];
+        const type = it.kind === 'ex' ? 'explore' : it.t.type, nm = TOKC[type][2];
         const da = it.kind === 'ex' ? `data-ex="${it.id}"` : `data-tk="${it.t.ev}"`;
         const lock = it.kind === 'tok' && it.t.ev === 'casa' && S.obj < 3;
         figs += `<g class="it tk${it.kind === 'tok' && it.t.isNew ? ' fresh' : ''}" ${da} role="button" tabindex="0" aria-label="${esc(it.kind === 'ex' ? 'Explorar a peça ' + TILES[it.id].peca : nm + ': ' + it.t.label)}">
-          <circle cx="${x.toFixed(1)}" cy="${(y + 2.5).toFixed(1)}" r="${(r + 1.5).toFixed(1)}" fill="#000" opacity=".45"/>
-          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${bg}" stroke="#20180f" stroke-width="1.6" ${lock ? 'opacity=".75"' : ''}/>
-          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r - 3).toFixed(1)}" fill="none" stroke="${fg}" stroke-opacity=".3"/>
-          ${icoAt(IC[type], x, y, r * 1.15, fg)}</g>`;
+          <circle cx="${x.toFixed(1)}" cy="${(y + 3).toFixed(1)}" r="${(r + 1).toFixed(1)}" fill="#000" opacity=".5"/>
+          ${useArt(TOKART[type], x, y, r * 2.12, lock ? 'opacity=".72"' : '')}</g>`;
       } else if (it.kind === 'g') {
         const g = it.g, d = EN[g.kind], big = d.boss ? 1.25 : 1, rr = r * big, selD = sel && sel.t === 'g' && sel.id === g.id;
         figs += `<g class="it fg${g.isNew ? ' fresh' : ''}${selD ? ' sel' : ''}" data-gf="${g.id}" role="button" tabindex="0" aria-label="${esc(gname(g) + ', ' + g.hp.length + ' figura' + (g.hp.length > 1 ? 's' : ''))}">
           <circle cx="${x.toFixed(1)}" cy="${(y + 3).toFixed(1)}" r="${(rr + 2).toFixed(1)}" fill="#000" opacity=".5"/>
-          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr.toFixed(1)}" fill="${d.boss ? '#3a1d4f' : '#5a1a14'}" stroke="${d.boss || d.elite ? '#d8b25a' : '#e9b8a6'}" stroke-width="${selD ? 3 : 1.8}"/>
-          <svg x="${(x - rr * .62).toFixed(1)}" y="${(y - rr * .62).toFixed(1)}" width="${(rr * 1.24).toFixed(1)}" height="${(rr * 1.24).toFixed(1)}" viewBox="0 0 24 24" fill="#f4e6d6" style="color:#f4e6d6">${ICO[g.kind]}</svg>
+          ${useArt('en-' + g.kind, x, y, rr * 2.16)}
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr.toFixed(1)}" fill="none" stroke="${d.boss ? '#b48ae0' : d.elite ? '#d8b25a' : '#c9563c'}" stroke-width="2.6"/>
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(rr + 1.6).toFixed(1)}" fill="none" stroke="#120b07" stroke-width="1"/>
+          ${selD ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(rr + 3.6).toFixed(1)}" fill="none" stroke="#fff" stroke-width="2.4"/>` : ''}
           ${g.hp.length > 1 ? `<circle cx="${(x + rr * .78).toFixed(1)}" cy="${(y - rr * .78).toFixed(1)}" r="7" fill="#f4e6d6" stroke="#5a1a14"/><text class="cnt" x="${(x + rr * .78).toFixed(1)}" y="${(y - rr * .78 + 3.4).toFixed(1)}" text-anchor="middle">${g.hp.length}</text>` : ''}
           ${g.tag && (S.groups.filter(o => o.kind === g.kind).length > 1 || g.tag !== 'A') ? `<text class="gtag" x="${(x - rr * .8).toFixed(1)}" y="${(y + rr * .95).toFixed(1)}" text-anchor="middle">${g.tag}</text>` : ''}
           ${g.ex ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(rr + 3).toFixed(1)}" fill="none" stroke="#d8b25a" stroke-dasharray="3 3"/>` : ''}</g>`;
@@ -1011,8 +1014,12 @@ const mapSVG = () => {
         figs += `<g class="it hf${selD ? ' sel' : ''}" data-hf="${i}" role="button" tabindex="0" aria-label="${esc(h.name)}">
           <circle cx="${x.toFixed(1)}" cy="${(y + 3).toFixed(1)}" r="${(r + 2).toFixed(1)}" fill="#000" opacity=".5"/>
           ${S.f.portador === i ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r + 5).toFixed(1)}" fill="#ffb24a" opacity=".35"/>` : ''}
-          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${HCOL[i % 5]}" stroke="${selD ? '#fff' : '#1a140c'}" stroke-width="${selD ? 3 : 1.8}"/>
-          <text class="ini" x="${x.toFixed(1)}" y="${(y + r * .34).toFixed(1)}" text-anchor="middle" style="font-size:${(r * .95).toFixed(1)}px">${esc(inl)}</text></g>`;
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="url(#g-h${i % 5})"/>
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r - 1.3).toFixed(1)}" fill="none" stroke="url(#g-gold)" stroke-width="2.6"/>
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r - 3.6).toFixed(1)}" fill="none" stroke="#000" stroke-opacity=".28" stroke-width=".8"/>
+          <text class="ini lt" x="${(x + .6).toFixed(1)}" y="${(y + r * .34 + .7).toFixed(1)}" text-anchor="middle" style="font-size:${(r * .92).toFixed(1)}px">${esc(inl)}</text>
+          <text class="ini" x="${x.toFixed(1)}" y="${(y + r * .34).toFixed(1)}" text-anchor="middle" style="font-size:${(r * .92).toFixed(1)}px">${esc(inl)}</text>
+          ${selD ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r + 3.4).toFixed(1)}" fill="none" stroke="#fff" stroke-width="2.4"/>` : ''}</g>`;
       }
     });
   }
@@ -1074,17 +1081,18 @@ const moveSel = k => {
 const tapTok = ev => {
   if (S.end) return; snap(); armed = true;
   const p = PRE[ev], tk = S.tok.find(t => t.ev === ev);
-  show({kick:`${TOKC[tk.type][2]} · ${pc(tk.tile)}`, title:tk.label, story:[p.t], dismiss:true, choices:[
-    {label:p.a, primary:true, fn:() => show(EVENTS[ev]())},
+  const img = TOKART[tk.type];
+  show({kick:`${TOKC[tk.type][2]} · ${pc(tk.tile)}`, title:tk.label, img, story:[p.t], dismiss:true, choices:[
+    {label:p.a, primary:true, fn:() => show(Object.assign({img}, EVENTS[ev]()))},
     {label:'Cancelar', fn:() => { U.pop(); }}]});
 };
 const askExplore = (id, moved) => {
   if (S.end || S.tiles[id].x) return; if (!moved) snap(); armed = !moved;
-  show({kick:`Peça ${TILES[id].peca}`, title:'Explorar?', notes:[{c:'', t:'Um herói entrou nesta peça inexplorada e precisa explorá-la.'}], dismiss:true, choices:[
-    {label:'Explorar', primary:true, fn:() => { S.tiles[id].x = true; S.last = id; const o = EVENTS['explore_' + id](); logIt(o.title, o.story); show(o); }},
+  show({kick:`Peça ${TILES[id].peca}`, title:'Explorar?', img:'tk-explore', notes:[{c:'', t:'Um herói entrou nesta peça inexplorada e precisa explorá-la.'}], dismiss:true, choices:[
+    {label:'Explorar', primary:true, fn:() => { S.tiles[id].x = true; S.last = id; const o = Object.assign({img:'tk-explore'}, EVENTS['explore_' + id]()); logIt(o.title, o.story); show(o); }},
     {label:'Cancelar', fn:() => { if (!moved) U.pop(); }}]});
 };
-const enemySheet = g => show({kick:'Inimigo', title:gname(g), dismiss:true, notes:[{c:'', t:`${EN[g.kind].fig ? EN[g.kind].fig + ' · ' : ''}${EN[g.kind].sorc ? 'Feitiçaria ' + EN[g.kind].sorc : 'Armadura ' + armorOf(g)} · vida ${g.hp.join(', ')}${g.ex ? ' · atordoado' : ''}`}], choices:[
+const enemySheet = g => show({kick:'Inimigo', title:gname(g), img:'en-' + g.kind, dismiss:true, notes:[{c:'', t:`${EN[g.kind].fig ? EN[g.kind].fig + ' · ' : ''}${EN[g.kind].sorc ? 'Feitiçaria ' + EN[g.kind].sorc : 'Armadura ' + armorOf(g)} · vida ${g.hp.join(', ')}${g.ex ? ' · atordoado' : ''}`}], choices:[
   {label:'Atacar', primary:true, fn:() => { snap(); armed = true; show(attackSheet(g)); }},
   {label:'Provocar', fn:() => provoke(g)},
   {label:'Mover no mapa', fn:() => { sel = {t:'g', id:g.id}; }},
@@ -1130,6 +1138,126 @@ const ini = n => {
   return me.slice(0, 2);
 };
 
+/* ============ ARTE DAS FICHAS ============ */
+/* Ilustrações próprias em SVG (100×100), usadas no mapa, na faixa de inimigos e nas telas */
+const leg = (x1, y1, x2, y2, x3, y3, w) => `<path d="M${x1} ${y1}L${x2} ${y2}L${x3} ${y3}" stroke="#1a0f08" stroke-width="${w}" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M${x1} ${y1}L${x2} ${y2}L${x3} ${y3}" stroke="#7a5638" stroke-width="${(w * .3).toFixed(1)}" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".7" transform="translate(-.6 -.8)"/>`;
+const legs = (w, s) => {
+  const L = [[-1, 0, -22, -14, -36, 2], [-1, 3, -26, -2, -42, 18], [-1, 6, -24, 14, -38, 34], [-1, 9, -18, 26, -26, 44]];
+  return L.map(([a, b, c, d, e, f]) => leg(50 + a * s, 50 + b * s, 50 + c * s, 50 + d * s, 50 + e * s, 50 + f * s, w) + leg(50 - a * s, 50 + b * s, 50 - c * s, 50 + d * s, 50 - e * s, 50 + f * s, w)).join('');
+};
+const CHIP = (grad, art, ring) => `<circle cx="50" cy="51.5" r="49" fill="#0b0805"/><circle cx="50" cy="50" r="48.5" fill="url(#tk-rim)"/><circle cx="50" cy="50" r="44.5" fill="url(#${grad})"/>${art}<circle cx="50" cy="50" r="44.5" fill="url(#tk-bev)"/><circle cx="50" cy="50" r="41" fill="none" stroke="${ring || '#000'}" stroke-opacity=".3" stroke-width="1.4"/><circle cx="50" cy="50" r="44" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width=".8"/><ellipse cx="40" cy="24" rx="20" ry="8" fill="#fff" opacity=".13" transform="rotate(-18 40 24)"/>`;
+const SPRITE = `<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<radialGradient id="tk-bev" cx="50%" cy="36%" r="64%"><stop offset="0" stop-color="#fff" stop-opacity=".28"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".42"/></radialGradient>
+<linearGradient id="tk-rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a6447"/><stop offset=".5" stop-color="#4a3a28"/><stop offset="1" stop-color="#1f170e"/></linearGradient>
+<radialGradient id="g-search" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#f6ead0"/><stop offset=".7" stop-color="#d6bd85"/><stop offset="1" stop-color="#9c7d45"/></radialGradient>
+<radialGradient id="g-person" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#c3dba8"/><stop offset=".7" stop-color="#7fa35e"/><stop offset="1" stop-color="#3f5f2b"/></radialGradient>
+<radialGradient id="g-threat" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#f27a52"/><stop offset=".65" stop-color="#c13a22"/><stop offset="1" stop-color="#6e170c"/></radialGradient>
+<radialGradient id="g-explore" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#fbf7ec"/><stop offset=".7" stop-color="#e2d7bb"/><stop offset="1" stop-color="#a89878"/></radialGradient>
+<radialGradient id="g-dark" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#4a3a74"/><stop offset=".7" stop-color="#21183d"/><stop offset="1" stop-color="#0b0716"/></radialGradient>
+<radialGradient id="g-foe" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#5b3b2c"/><stop offset=".75" stop-color="#2a1a12"/><stop offset="1" stop-color="#120b07"/></radialGradient>
+<radialGradient id="g-boss" cx="50%" cy="38%" r="70%"><stop offset="0" stop-color="#4f3564"/><stop offset=".75" stop-color="#22142e"/><stop offset="1" stop-color="#0d0712"/></radialGradient>
+<radialGradient id="g-lens" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#ffffff" stop-opacity=".9"/><stop offset=".5" stop-color="#cfe6ef" stop-opacity=".55"/><stop offset="1" stop-color="#6d97a8" stop-opacity=".55"/></radialGradient>
+<radialGradient id="g-abd" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="#6e4b31"/><stop offset=".7" stop-color="#2c1a0f"/><stop offset="1" stop-color="#150c06"/></radialGradient>
+<radialGradient id="g-abdb" cx="40%" cy="30%" r="75%"><stop offset="0" stop-color="#6a4a86"/><stop offset=".65" stop-color="#2a1838"/><stop offset="1" stop-color="#120a18"/></radialGradient>
+<radialGradient id="g-gob" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#a7b37d"/><stop offset="1" stop-color="#4d5a2f"/></radialGradient>
+<radialGradient id="g-orc" cx="45%" cy="35%" r="70%"><stop offset="0" stop-color="#7f8a66"/><stop offset="1" stop-color="#323c26"/></radialGradient>
+<linearGradient id="g-iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8d8d94"/><stop offset="1" stop-color="#2d2d33"/></linearGradient>
+<radialGradient id="g-wolf" cx="50%" cy="35%" r="70%"><stop offset="0" stop-color="#9a948a"/><stop offset="1" stop-color="#3a3530"/></radialGradient>
+<radialGradient id="g-hood" cx="50%" cy="30%" r="75%"><stop offset="0" stop-color="#3b3650"/><stop offset="1" stop-color="#07060b"/></radialGradient>
+<radialGradient id="g-glow"><stop offset="0" stop-color="#eaf6ff"/><stop offset=".4" stop-color="#9fd2ff" stop-opacity=".8"/><stop offset="1" stop-color="#9fd2ff" stop-opacity="0"/></radialGradient>
+${HCOL.map((c, i) => `<radialGradient id="g-h${i}" cx="45%" cy="38%" r="65%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".25" stop-color="${c}"/><stop offset="1" stop-color="${c}" stop-opacity="1"/></radialGradient>`).join('')}
+<linearGradient id="g-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3dc92"/><stop offset=".5" stop-color="#b08a35"/><stop offset="1" stop-color="#6b5016"/></linearGradient>
+
+<symbol id="tk-search" viewBox="0 0 100 100">${CHIP('g-search', `
+  <g fill="#5d4424" opacity=".45"><ellipse cx="30" cy="70" rx="4" ry="6.5" transform="rotate(-20 30 70)"/><ellipse cx="38" cy="78" rx="4" ry="6.5" transform="rotate(-20 38 78)"/><circle cx="27" cy="62" r="1.6"/><circle cx="35" cy="70" r="1.6"/></g>
+  <path d="M58 58L76 76" stroke="#2c1a0c" stroke-width="11" stroke-linecap="round"/><path d="M58 58L76 76" stroke="#6b4423" stroke-width="7" stroke-linecap="round"/><path d="M60 58.5L74 72.5" stroke="#a87b4c" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="44" cy="44" r="18" fill="url(#g-lens)"/>
+  <circle cx="44" cy="44" r="18" fill="none" stroke="#5a4216" stroke-width="7"/><circle cx="44" cy="44" r="18" fill="none" stroke="#d9b45a" stroke-width="3.4"/><circle cx="44" cy="44" r="21" fill="none" stroke="#3b2a0e" stroke-width="1"/>
+  <path d="M33 39a12 12 0 0 1 9-8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".85"/>`)}</symbol>
+
+<symbol id="tk-person" viewBox="0 0 100 100">${CHIP('g-person', `
+  <path d="M72 30L76 82" stroke="#3d2614" stroke-width="3.4" stroke-linecap="round"/><path d="M72 30l3 -4" stroke="#3d2614" stroke-width="2.6" stroke-linecap="round"/>
+  <path d="M24 86C24 62 34 52 50 52S76 62 76 86Z" fill="#3a2d1c"/><path d="M33 86C34 68 40 58 50 57" stroke="#5c4a30" stroke-width="2" fill="none"/><path d="M50 57c8 1 14 10 16 29" stroke="#241a0f" stroke-width="2" fill="none"/>
+  <path d="M34 50C33 31 41 20 50 20S67 31 66 50C61 57 39 57 34 50Z" fill="#4a3a24"/><path d="M38 47C38 33 44 25 50 25" stroke="#6e5838" stroke-width="2" fill="none"/>
+  <ellipse cx="50" cy="42" rx="10" ry="11.5" fill="#140d06"/><path d="M44 46q6 4 12 0" stroke="#3a2a18" stroke-width="1.6" fill="none"/><circle cx="46" cy="40" r="1.3" fill="#c9b98f"/><circle cx="54" cy="40" r="1.3" fill="#c9b98f"/>`)}</symbol>
+
+<symbol id="tk-threat" viewBox="0 0 100 100">${CHIP('g-threat', `
+  ${[[-15, 1], [0, -2], [15, 1]].map(([dx, dy]) => `<path d="M${69 + dx} ${17 + dy}C${57 + dx} ${35 + dy} ${45 + dx} ${57 + dy} ${30 + dx} ${81 + dy}C${50 + dx} ${66 + dy} ${66 + dx} ${46 + dy} ${69 + dx} ${17 + dy}Z" fill="#1c0603"/><path d="M${66 + dx} ${27 + dy}C${59 + dx} ${43 + dy} ${50 + dx} ${58 + dy} ${38 + dx} ${73 + dy}" stroke="#ffb08a" stroke-width="1.4" fill="none" opacity=".8"/>`).join('')}
+  <circle cx="30" cy="30" r="2.2" fill="#1c0603"/><circle cx="74" cy="70" r="1.8" fill="#1c0603"/>`, '#2a0603')}</symbol>
+
+<symbol id="tk-explore" viewBox="0 0 100 100">${CHIP('g-explore', `
+  <circle cx="50" cy="50" r="27" fill="none" stroke="#8a7650" stroke-width="1.2"/><circle cx="50" cy="50" r="31" fill="none" stroke="#8a7650" stroke-width=".7" stroke-dasharray="2 3"/>
+  ${[45, 135, 225, 315].map(a => `<g transform="rotate(${a} 50 50)"><path d="M50 50L46 44L50 30L54 44Z" fill="#b9a26a"/><path d="M50 50L50 30L54 44Z" fill="#6b5a32"/></g>`).join('')}
+  ${[0, 90, 180, 270].map(a => `<g transform="rotate(${a} 50 50)"><path d="M50 50L44.5 42L50 14L55.5 42Z" fill="${a ? '#d6b864' : '#b8362a'}"/><path d="M50 50L50 14L55.5 42Z" fill="${a ? '#7a5d1e' : '#6e1a12'}"/></g>`).join('')}
+  <circle cx="50" cy="50" r="5" fill="#3a2e18"/><circle cx="50" cy="50" r="2.4" fill="#e9d38c"/>`)}</symbol>
+
+<symbol id="tk-dark" viewBox="0 0 100 100">${CHIP('g-dark', `
+  <path d="M60 22A29 29 0 1 0 74 66A23 23 0 1 1 60 22Z" fill="#e3dcff"/><path d="M60 22A29 29 0 0 0 46 70" stroke="#fff" stroke-width="1.4" fill="none" opacity=".5"/>
+  <path d="M18 74c10-6 18 4 28-2s16 2 26-4M22 84c9-4 15 2 24-1" stroke="#b9acef" stroke-width="2.2" fill="none" stroke-linecap="round" opacity=".55"/>
+  <g fill="#fff"><circle cx="72" cy="30" r="1.6"/><circle cx="80" cy="44" r="1.1"/><circle cx="28" cy="30" r="1.2"/></g>`, '#000')}</symbol>
+
+<clipPath id="cl-foe"><circle cx="50" cy="50" r="46.5"/></clipPath>
+<symbol id="en-spider" viewBox="0 0 100 100"><g clip-path="url(#cl-foe)"><circle cx="50" cy="50" r="46" fill="url(#g-foe)"/>${legs(4.2, 1)}
+  <ellipse cx="50" cy="64" rx="15" ry="17" fill="url(#g-abd)"/><path d="M45 58l5 5 5-5-3 7 3 7-5-5-5 5 3-7z" fill="#b3271a" opacity=".9"/>
+  <ellipse cx="50" cy="44" rx="10.5" ry="9" fill="#3a2414"/><ellipse cx="48" cy="41" rx="5" ry="3" fill="#6e4b31" opacity=".6"/>
+  <g fill="#ff3b22"><circle cx="46" cy="42" r="2.2"/><circle cx="54" cy="42" r="2.2"/><circle cx="43" cy="46" r="1.4"/><circle cx="57" cy="46" r="1.4"/><circle cx="48.5" cy="38.5" r="1.2"/><circle cx="51.5" cy="38.5" r="1.2"/></g>
+  <g fill="#fff"><circle cx="45.4" cy="41.3" r=".7"/><circle cx="53.4" cy="41.3" r=".7"/></g>
+  <path d="M47 51q-1 5 1 7M53 51q1 5-1 7" stroke="#e8d9c0" stroke-width="1.8" fill="none" stroke-linecap="round"/></g></symbol>
+
+<symbol id="en-goblin" viewBox="0 0 100 100"><g clip-path="url(#cl-foe)"><circle cx="50" cy="50" r="46" fill="url(#g-foe)"/>
+  <path d="M18 88C20 72 32 66 50 66S80 72 82 88Z" fill="#2b2218"/><path d="M30 80c6-6 14-8 20-8" stroke="#4a3a28" stroke-width="2" fill="none"/>
+  <path d="M33 46L8 30L30 56Z" fill="#7d8a55"/><path d="M67 46L92 30L70 56Z" fill="#7d8a55"/><path d="M30 46L14 34L30 52Z" fill="#a3504a" opacity=".55"/><path d="M70 46L86 34L70 52Z" fill="#a3504a" opacity=".55"/>
+  <ellipse cx="50" cy="50" rx="19" ry="21" fill="url(#g-gob)"/>
+  <path d="M36 42q7-6 12-1M64 42q-7-6-12-1" stroke="#2c3218" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M38 46l8 2-8 2z" fill="#ffd240"/><path d="M62 46l-8 2 8 2z" fill="#ffd240"/><circle cx="43" cy="48" r="1.3" fill="#000"/><circle cx="57" cy="48" r="1.3" fill="#000"/>
+  <path d="M48 50l2 7 2-7" fill="#5c6a38"/><path d="M39 60q11 9 22 0q-11 4-22 0z" fill="#260d08"/><path d="M42 61l2 3 2-2.6 2 3 2-3 2 2.6 2-3 2 2.6" stroke="#f3ead2" stroke-width="1.2" fill="none"/></g></symbol>
+
+<symbol id="en-hunter" viewBox="0 0 100 100"><g clip-path="url(#cl-foe)"><circle cx="50" cy="50" r="46" fill="url(#g-foe)"/>
+  <path d="M74 14C92 34 92 66 74 86" stroke="#5a3a1c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M74 14L74 86" stroke="#d9ceb4" stroke-width=".9"/>
+  <path d="M16 90C18 72 30 64 48 64S78 72 80 90Z" fill="#3a2a1a"/><path d="M26 74l40 -6" stroke="#6b4a2a" stroke-width="3"/>
+  <path d="M27 48C26 34 36 26 48 26S70 34 69 48C69 60 60 68 48 68S27 60 27 48Z" fill="url(#g-orc)"/>
+  <path d="M27 40C28 26 38 21 48 21S68 26 69 40C62 35 34 35 27 40Z" fill="#4e3520"/><path d="M31 37c10-4 24-4 34 0" stroke="#7a5532" stroke-width="1.6" fill="none"/>
+  <path d="M33 46q6-4 11-1M63 46q-6-4-11-1" stroke="#1f2614" stroke-width="3" fill="none" stroke-linecap="round"/><circle cx="39" cy="49" r="2" fill="#ffb22a"/><circle cx="57" cy="49" r="2" fill="#ffb22a"/>
+  <path d="M44 51l4 6 4-6" fill="#3f4a2c"/><path d="M37 60q11 6 22 0" stroke="#1a1d10" stroke-width="2.6" fill="none"/><path d="M39 61l-1-7M57 61l1-7" stroke="#efe6cc" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M33 52l7 9" stroke="#8a4b3e" stroke-width="1.2" opacity=".7"/></g></symbol>
+
+<symbol id="en-taskmaster" viewBox="0 0 100 100"><g clip-path="url(#cl-foe)"><circle cx="50" cy="50" r="46" fill="url(#g-foe)"/>
+  <path d="M14 90C16 72 30 64 50 64S84 72 86 90Z" fill="#2c241e"/><path d="M14 90C16 72 30 64 50 64" stroke="#55493c" stroke-width="2" fill="none"/>
+  <path d="M22 74c-8 2-10 10-3 12s12-4 8-9-11 0-8 6" stroke="#6b4423" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <path d="M28 50C27 36 37 28 50 28S73 36 72 50C72 62 62 70 50 70S28 62 28 50Z" fill="url(#g-orc)"/>
+  <path d="M26 44C26 26 36 18 50 18S74 26 74 44C66 39 34 39 26 44Z" fill="url(#g-iron)"/><path d="M50 18V40" stroke="#b5b5bc" stroke-width="2"/><path d="M30 41c12-4 28-4 40 0" stroke="#1d1d22" stroke-width="2" fill="none"/>
+  <path d="M29 30C18 24 14 12 20 6c0 8 6 14 13 17Z" fill="#e3d8bd"/><path d="M71 30C82 24 86 12 80 6c0 8-6 14-13 17Z" fill="#e3d8bd"/>
+  <path d="M35 48q6-3 10 0M65 48q-6-3-10 0" stroke="#1a1f10" stroke-width="3" fill="none"/><circle cx="40" cy="51" r="2" fill="#ff4a2a"/><circle cx="60" cy="51" r="2" fill="#ff4a2a"/>
+  <path d="M38 63q12 6 24 0" stroke="#120f08" stroke-width="2.6" fill="none"/><path d="M40 64l-1.5-8M60 64l1.5-8" stroke="#efe6cc" stroke-width="3" stroke-linecap="round"/></g></symbol>
+
+<symbol id="en-warg" viewBox="0 0 100 100"><g clip-path="url(#cl-foe)"><circle cx="50" cy="50" r="46" fill="url(#g-foe)"/>
+  <path d="M24 22L36 42L30 48Z" fill="#4a443d"/><path d="M76 22L64 42L70 48Z" fill="#4a443d"/><path d="M27 27L34 40L31 44Z" fill="#8a5a4e"/><path d="M73 27L66 40L69 44Z" fill="#8a5a4e"/>
+  <path d="M26 46C26 34 37 28 50 28S74 34 74 46C74 56 68 62 62 66L58 82Q50 88 42 82L38 66C32 62 26 56 26 46Z" fill="url(#g-wolf)"/>
+  <path d="M30 40l-8 4 9 2M70 40l8 4-9 2M33 54l-9 5 10 0M67 54l9 5-10 0" stroke="#3a3530" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <path d="M35 44q6-5 11 0M65 44q-6-5-11 0" stroke="#1b1815" stroke-width="2.6" fill="none"/>
+  <path d="M37 46l7 1.5-7 1.5z" fill="#ffd23a"/><path d="M63 46l-7 1.5 7 1.5z" fill="#ffd23a"/>
+  <path d="M42 58Q50 52 58 58L56 74Q50 79 44 74Z" fill="#5d564d"/><ellipse cx="50" cy="58" rx="5" ry="3.5" fill="#0f0d0b"/>
+  <path d="M41 70Q50 64 59 70L57 78Q50 84 43 78Z" fill="#6e1414"/><path d="M42 70l2 4 2-4 2 4 2-4 2 4 2-4 2 4 2-4M43 78l2-3 2 3 2-3 2 3 2-3 2 3" stroke="#f4ecd8" stroke-width="1.3" fill="none"/></g></symbol>
+
+<symbol id="en-shadow" viewBox="0 0 100 100"><g clip-path="url(#cl-foe)"><circle cx="50" cy="50" r="46" fill="url(#g-foe)"/>
+  <path d="M50 12C68 14 76 34 76 56C76 72 72 84 70 92L62 84L56 92L50 84L44 92L38 84L30 92C28 84 24 72 24 56C24 34 32 14 50 12Z" fill="url(#g-hood)"/>
+  <path d="M50 12C68 14 76 34 76 56" stroke="#5d5680" stroke-width="1.6" fill="none" opacity=".7"/><path d="M50 12C32 14 24 34 24 56" stroke="#2a2640" stroke-width="1.6" fill="none"/>
+  <path d="M36 48C36 34 42 28 50 28S64 34 64 48C64 60 58 66 50 66S36 60 36 48Z" fill="#020104"/>
+  <circle cx="44" cy="46" r="6" fill="url(#g-glow)"/><circle cx="56" cy="46" r="6" fill="url(#g-glow)"/><circle cx="44" cy="46" r="1.6" fill="#fff"/><circle cx="56" cy="46" r="1.6" fill="#fff"/>
+  <path d="M30 70c4 4 8 4 10 10M70 70c-4 4-8 4-10 10" stroke="#6b6490" stroke-width="1.4" fill="none" opacity=".5"/></g></symbol>
+
+<symbol id="en-morlith" viewBox="0 0 100 100"><g clip-path="url(#cl-foe)"><circle cx="50" cy="50" r="46" fill="url(#g-boss)"/>${legs(5.2, 1.05)}
+  <ellipse cx="50" cy="65" rx="18" ry="20" fill="url(#g-abdb)"/><path d="M38 60q12-8 24 0M36 68q14-8 28 0M38 76q12-7 24 0" stroke="#8c6aa8" stroke-width="1.2" fill="none" opacity=".5"/>
+  <ellipse cx="50" cy="42" rx="12.5" ry="10.5" fill="#2a1838"/><ellipse cx="47" cy="38.5" rx="6" ry="3.4" fill="#6a4a86" opacity=".55"/>
+  <g fill="#b8ff8a"><circle cx="45" cy="40" r="2.4"/><circle cx="55" cy="40" r="2.4"/><circle cx="41" cy="44" r="1.6"/><circle cx="59" cy="44" r="1.6"/><circle cx="47.5" cy="35.8" r="1.4"/><circle cx="52.5" cy="35.8" r="1.4"/><circle cx="44" cy="35.5" r="1"/><circle cx="56" cy="35.5" r="1"/></g>
+  <g fill="#fff"><circle cx="44.3" cy="39.3" r=".8"/><circle cx="54.3" cy="39.3" r=".8"/></g>
+  <path d="M46 50q-2 6 1 9M54 50q2 6-1 9" stroke="#efe3cc" stroke-width="2.2" fill="none" stroke-linecap="round"/></g></symbol>
+</defs></svg>`;
+document.body.insertAdjacentHTML('afterbegin', SPRITE);
+const useArt = (id, x, y, s, extra) => `<use href="#${id}" x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" ${extra || ''}/>`;
+const artSvg = (id, cls) => `<svg class="${cls || ''}" viewBox="0 0 100 100" aria-hidden="true"><use href="#${id}"/></svg>`;
+const TOKART = {search:'tk-search', person:'tk-person', threat:'tk-threat', explore:'tk-explore'};
+
 /* ============ RENDER ============ */
 const $ = s => document.querySelector(s);
 function render() {
@@ -1161,7 +1289,7 @@ function render() {
   $('#party').innerHTML = S.heroes.map((h, i) => `<button class="pp${h.out ? ' off' : ''}${sel && sel.t === 'h' && sel.i === i ? ' sel' : ''}" data-hero="${i}" style="--c:${HCOL[i % 5]}" aria-label="${esc(h.name)}${h.out ? ', derrotado' : ''}"><b>${esc(ini(h.name))}</b><span>${esc(h.name)}</span>${S.f.portador === i ? `<i class="lp">${IC.lamp}</i>` : ''}</button>`).join('');
   $('#side').innerHTML = S.groups.length ? S.groups.map(g => {
     const d = EN[g.kind];
-    return `<button class="ec${d.boss ? ' boss' : ''}${sel && sel.t === 'g' && sel.id === g.id ? ' sel' : ''}" data-eg="${g.id}"><span class="ei"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICO[g.kind]}</svg></span><span class="en"><b>${esc(gname(g))}</b><small>${d.sorc ? 'Feitiçaria ' + d.sorc : 'Armadura ' + armorOf(g)}${g.ex ? ' · atordoado' : ''}</small><span class="hps">${g.hp.map(h => `<i style="--p:${Math.round(100 * h / g.max)}%" title="${h}/${g.max}"></i>`).join('')}</span></span></button>`;
+    return `<button class="ec${d.boss ? ' boss' : ''}${sel && sel.t === 'g' && sel.id === g.id ? ' sel' : ''}" data-eg="${g.id}"><span class="ei">${artSvg('en-' + g.kind)}</span><span class="en"><b>${esc(gname(g))}</b><small>${d.sorc ? 'Feitiçaria ' + d.sorc : 'Armadura ' + armorOf(g)}${g.ex ? ' · atordoado' : ''}</small><span class="hps">${g.hp.map(h => `<i style="--p:${Math.round(100 * h / g.max)}%" title="${h}/${g.max}"></i>`).join('')}</span></span></button>`;
   }).join('') : '<p class="empty">Não há inimigos no mapa.</p>';
   const mb = $('#mbar');
   if (sel && !S.end) {
