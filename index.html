@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Teias sobre Rhosgobel</title>
+<meta name="claude:search" content="App companion para uma aventura de fã do jogo de tabuleiro Jornadas na Terra-média. Conduz a partida como o app oficial, com um mapa de hexágonos que mostra as peças, as fichas, a escuridão, os inimigos e os heróis: indica cada peça pelo número, lê os eventos, pede o resultado dos testes, ativa os inimigos, roda a Fase da Sombra e a barra de ameaça, e salva a partida para continuar depois. Visual escuro de mesa de mapa com cartões de pergaminho.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Alegreya:ital,wght@0,400;0,500;1,400&family=Alegreya+Sans:wght@400;500;700&display=swap">
+<style>
+/* VOICE jogo de mesa, noite na floresta, sério e atmosférico
+   IDEA a mesa de mapa do app oficial: tiles sobre feltro escuro, cartões de pergaminho para a narrativa
+   PICTURE o próprio mapa vivo (tiles com tokens tocáveis) e, na abertura, a orla da floresta com a teia
+   COLOUR verde-musgo quase preto de fundo, pergaminho, brasa vermelha para ameaça, líquen para ações
+   TYPE Cinzel nos títulos, Alegreya na narrativa, Alegreya Sans na interface
+   LAYOUT barra de ameaça no topo; celular em abas (mapa, inimigos, heróis) com botão fixo embaixo; tablet em duas colunas */
+:root{color-scheme:dark;--bg:#111914;--pan:#19241e;--pan2:#213029;--line:#33463a;--ink:#ece4cf;--mut:#a8b4a3;--par:#eadfc2;--pink:#2a2116;--emb:#d24a2a;--emb2:#ff8f52;--moss:#9cc07f;--gold:#d8b25a;--dk:#2b2440}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:Cinzel,Georgia,serif;font-weight:700;line-height:1.08;letter-spacing:-.01em;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#app{height:100%;display:flex;flex-direction:column;padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+.top{background:#0c120e;border-bottom:1px solid var(--line);padding:10px 16px 12px}
+.toprow{display:flex;align-items:center;gap:12px}
+.round{font-family:Cinzel,serif;font-size:15px;white-space:nowrap}
+.phase{color:var(--mut);font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp{flex:1}
+.ib{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--pan);display:grid;place-items:center}
+.ib svg{width:22px;height:22px}
+.ib:disabled{opacity:.35;cursor:default}
+.bar{position:relative;height:30px;margin-top:10px;border-radius:8px;background:#2a1712;border:1px solid #5a2a1d;overflow:hidden}
+.fill{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#8c2a17,var(--emb) 70%,var(--emb2));transition:width .6s ease}
+.tick{position:absolute;top:0;bottom:0;width:22px;margin-left:-11px;border:0;background:none;padding:0}
+.tick::after{content:"";position:absolute;left:10px;top:3px;bottom:3px;width:2px;background:#f6d9b8;opacity:.75}
+.tick.fired::after{opacity:.25}
+.bnum{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-weight:700;font-size:15px;text-shadow:0 1px 2px #000}
+.bl{position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:13px;color:#f6d9b8;text-shadow:0 1px 2px #000}
+.obj{display:flex;gap:12px;align-items:center;padding:10px 16px;background:var(--pan);border-bottom:1px solid var(--line);text-align:left;border-left:0;border-right:0;border-top:0;width:100%}
+.obj b{font-family:Cinzel,serif;font-size:15px;display:block}
+.obj span{color:var(--mut);font-size:14px}
+.obj .num{flex:none;width:34px;height:34px;border-radius:50%;border:1.5px solid var(--gold);display:grid;place-items:center;font-family:Cinzel,serif;color:var(--gold)}
+.tabs{display:flex;border-bottom:1px solid var(--line);background:#0f1612}
+.tabs button{flex:1;min-height:44px;border:0;background:none;color:var(--mut);font-weight:500;border-bottom:2px solid transparent}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--moss)}
+.main{flex:1;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr);align-content:start}
+.col{padding:16px;display:grid;gap:16px;align-content:start}
+.col.off{display:none}
+.bot{padding:10px 16px 12px;border-top:1px solid var(--line);background:#0c120e;display:flex;gap:10px}
+.btn{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);padding:0 18px;font-weight:700}
+.btn.pri{background:var(--moss);color:#132012;border-color:var(--moss);flex:1}
+.btn.red{background:var(--emb);border-color:var(--emb);color:#fff}
+.btn.gh{background:none}
+@media(min-width:900px){.tabs{display:none!important}.main{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}.col.off{display:grid}#cE,#cH{grid-column:2}#cM{grid-row:1/span 2}}
+</style>
+<div id="app">
+  <header class="top" id="top"></header>
+  <button class="obj" id="obj" hidden></button>
+  <nav class="tabs" id="tabs" role="tablist" hidden>
+    <button role="tab" data-t="cM" aria-selected="true">Mapa</button>
+    <button role="tab" data-t="cE" aria-selected="false">Inimigos</button>
+    <button role="tab" data-t="cH" aria-selected="false">Heróis</button>
+  </nav>
+  <main class="main" id="main"></main>
+  <footer class="bot" id="bot" hidden></footer>
+</div>
+
+<style>
+.blk h3{font-size:15px;color:var(--mut);margin:0 0 10px;font-weight:600}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px}
+.tile{position:relative;border-radius:14px;padding:14px 14px 12px;background:linear-gradient(160deg,#2d3f2f,#1d2a22);border:1px solid #415a46;clip-path:polygon(12px 0,calc(100% - 12px) 0,100% 12px,100% calc(100% - 12px),calc(100% - 12px) 100%,12px 100%,0 calc(100% - 12px),0 12px)}
+.tile.cave{background:linear-gradient(160deg,#2b2a33,#17161d);border-color:#4a4658}
+.tile.unx{background:repeating-linear-gradient(135deg,#1a231d 0 10px,#1d2820 10px 20px);border-style:dashed}
+.tile.new{box-shadow:inset 0 0 0 2px var(--gold)}
+.tid{font-family:Cinzel,serif;font-size:13px;color:var(--gold)}
+.tn{font-family:Cinzel,serif;font-size:17px;margin:2px 0 4px}
+.tf{font-size:13px;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:4px 12px 4px 6px;border-radius:22px;border:1px solid var(--line);background:#101813;font-size:14px;font-weight:500;text-align:left}
+.chip i{flex:none;width:32px;height:32px;border-radius:50%;display:grid;place-items:center}
+.chip i svg{width:20px;height:20px}
+.chip.search i{background:#e7d9b0;color:#3b2e14}
+.chip.person i{background:#9cc07f;color:#16260f}
+.chip.threat i{background:var(--emb);color:#fff}
+.chip.explore i{background:#f2efe6;color:#1d2a22}
+.chip.dark{border-style:dashed;cursor:default}
+.chip.dark i{background:var(--dk);color:#cfc6ff}
+.chip.locked{opacity:.7}
+.ecard,.hcard{border-radius:14px;background:var(--pan);border:1px solid var(--line);padding:14px}
+.ecard.boss{border-color:#6b4a8f;background:linear-gradient(160deg,#241c30,var(--pan))}
+.ehd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.ehd b{font-family:Cinzel,serif;font-size:16px}
+.tag{font-size:13px;padding:1px 8px;border-radius:10px;background:var(--pan2);color:var(--mut);white-space:nowrap}
+.tag.ex{background:#3a3320;color:var(--gold)}
+.figs{display:grid;gap:6px;margin:10px 0}
+.fig{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.hp{height:10px;border-radius:5px;background:#2a1a16;overflow:hidden}
+.hp b{display:block;height:100%;background:linear-gradient(90deg,var(--emb),var(--emb2))}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .btn{flex:1;min-width:120px}
+.empty{color:var(--mut);font-size:15px;padding:8px 2px}
+.hcard{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center}
+.hcard.off{opacity:.55}
+.hname{font-family:Cinzel,serif;font-size:16px}
+.lamp{color:var(--gold);font-size:14px;display:flex;gap:6px;align-items:center}
+.lamp svg{width:18px;height:18px}
+.main.gm{display:block;overflow:hidden}
+.game{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto}
+#mapwrap{position:relative;min-height:0;overflow:hidden;background:radial-gradient(ellipse at 50% 38%,#2e2c22 0,#1b1b15 52%,#0b0c09 100%)}
+#mapwrap::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 80px 20px rgba(0,0,0,.55)}
+#map{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+#map text{font-family:"Alegreya Sans",system-ui,sans-serif;pointer-events:none}
+.plate{pointer-events:none}.plate text{font-size:9.5px;font-weight:700;fill:#f0e6cc}
+.hx{fill:transparent;stroke:none}
+.hx.on{fill:rgba(216,178,90,.07);stroke:rgba(216,178,90,.4);stroke-width:1}
+.hx.on:hover{fill:rgba(216,178,90,.22)}
+.it{cursor:pointer}.it:focus{outline:none}.it:focus-visible>circle:nth-of-type(2){stroke:#fff;stroke-width:3}
+.cnt{font-size:10px;font-weight:700;fill:#5a1a14}
+.gtag{font-size:11px;font-weight:700;fill:#f4e6d6;paint-order:stroke;stroke:#000;stroke-width:3}
+.ini{font-family:Cinzel,Georgia,serif!important;font-weight:700;fill:#1a140c}
+.fresh{animation:fresh 1.4s ease-in-out 3}
+@keyframes fresh{50%{opacity:.45}}
+.party{position:absolute;left:8px;top:8px;display:grid;gap:6px;z-index:2}
+.pp{display:flex;align-items:center;gap:7px;height:42px;padding:0 12px 0 4px;border-radius:21px;border:1px solid rgba(255,255,255,.14);background:rgba(12,16,12,.8);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+.pp b{flex:none;width:34px;height:34px;border-radius:50%;background:var(--c);color:#1a140c;display:grid;place-items:center;font-family:Cinzel,serif;font-size:14px}
+.pp span{font-size:13px;max-width:96px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pp .lp{display:grid;color:var(--gold)}.pp .lp svg{width:16px;height:16px}
+.pp.sel{border-color:#fff;box-shadow:0 0 0 1px #fff}.pp.off{opacity:.45}.pp.off b{filter:grayscale(1)}
+@media(max-width:560px){.pp span{display:none}.pp{padding:0 4px;width:42px}}
+.zoom{position:absolute;right:8px;bottom:8px;display:grid;gap:6px;z-index:2}
+.zoom .ib{background:rgba(12,16,12,.84);font-size:22px;font-weight:700;line-height:1}
+.mbar{position:absolute;left:8px;right:62px;bottom:8px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 10px;border-radius:14px;background:rgba(12,16,12,.9);border:1px solid var(--line);font-size:14px;line-height:1.35}
+.mbar span{flex:1 1 170px}.mbar .btn{min-height:40px;padding:0 14px}
+.side{display:flex;gap:8px;overflow-x:auto;padding:8px 10px;background:#0c120e;border-top:1px solid var(--line);min-height:64px;align-items:stretch}
+.ec{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:150px;max-width:230px;padding:6px 12px 6px 6px;border-radius:12px;border:1px solid var(--line);background:var(--pan);text-align:left}
+.ec.boss{border-color:#6b4a8f;background:linear-gradient(160deg,#241c30,var(--pan))}
+.ec.sel{border-color:#fff}
+.ei{flex:none;width:40px;height:40px;border-radius:50%;background:#5a1a14;color:#f4e6d6;display:grid;place-items:center;border:1.5px solid #e9b8a6}
+.ec.boss .ei{background:#3a1d4f;border-color:var(--gold)}
+.ei svg{width:26px;height:26px}
+.en{display:grid;gap:2px;min-width:0}
+.en b{font-family:Cinzel,serif;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.en small{color:var(--mut);font-size:12px;white-space:nowrap}
+.hps{display:flex;gap:3px;flex-wrap:wrap}
+.hps i{display:block;width:26px;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--emb2) var(--p),#3a2420 var(--p))}
+.side .empty{padding:10px 4px;margin:0;font-size:14px}
+@media(min-width:900px){.game{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:minmax(0,1fr)}.side{flex-direction:column;overflow-y:auto;overflow-x:hidden;border-top:0;border-left:1px solid var(--line);padding:12px;align-items:stretch;justify-content:flex-start}.side::before{content:"Inimigos";font-family:Cinzel,serif;font-size:16px;margin:2px 2px 4px}.ec{max-width:none;min-width:0}}
+</style>
+
+<style>
+.scr{position:fixed;inset:0;z-index:30;background:rgba(5,8,6,.72);display:grid;align-items:end;justify-items:center}
+.scr[hidden]{display:none}
+@media(min-width:700px){.scr{align-items:center}}
+.sheet{width:min(640px,100%);max-height:92%;overflow:auto;background:var(--pan);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0));animation:up .25s ease}
+@media(min-width:700px){.sheet{border-radius:18px}}
+@keyframes up{from{transform:translateY(24px)}to{transform:none}}
+.kick{font-size:14px;color:var(--mut);display:flex;align-items:center;gap:8px}
+.sheet h2{font-size:clamp(22px,5vw,28px);margin:4px 0 12px}
+.story{background:var(--par);color:var(--pink);border-radius:12px;padding:16px 18px;font-family:Alegreya,Georgia,serif;font-size:17px;line-height:1.5;margin-bottom:14px;position:relative}
+.story p{margin:0 0 10px;font-style:italic}.story p:last-child{margin:0}
+.say{position:absolute;right:8px;top:8px;width:40px;height:40px;border-radius:50%;border:1px solid #b9a77c;background:#f4ead0;color:var(--pink);display:grid;place-items:center}
+.say svg{width:20px;height:20px}
+.story.has-say{padding-right:56px}
+.note{border-left:3px solid var(--moss);padding:2px 0 2px 12px;margin:0 0 10px;font-size:16px}
+.note.warn{border-color:var(--emb2)}
+.note.inst{border-color:var(--gold)}
+.test{background:var(--pan2);border-radius:12px;padding:14px;margin:6px 0 14px}
+.test b{font-size:17px}
+.test small{display:block;color:var(--mut);font-size:14px;margin-top:2px}
+.step{display:flex;align-items:center;justify-content:center;gap:18px;margin:14px 0 6px}
+.step button{width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--pan);font-size:26px;line-height:1}
+.step output{font-family:Cinzel,serif;font-size:40px;min-width:60px;text-align:center}
+.prog{height:12px;border-radius:6px;background:#2a2a1f;overflow:hidden;margin-top:10px}
+.prog b{display:block;height:100%;background:var(--gold)}
+.acts{display:grid;gap:10px;margin-top:8px}
+.acts.two{grid-template-columns:1fr 1fr}
+.kw{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin:10px 0}
+.kw label{display:flex;gap:8px;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--pan2);font-size:15px}
+.kw input{width:20px;height:20px;accent-color:var(--moss)}
+.pick{display:grid;gap:8px}
+.pick button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:var(--pan2);text-align:left;padding:0 14px}
+.pick button[aria-pressed=true]{border-color:var(--moss);box-shadow:inset 0 0 0 1px var(--moss)}
+.x{float:right;margin:-6px -6px 0 0}
+input.tx{width:100%;min-height:48px;border-radius:10px;border:1px solid var(--line);background:#0f1612;color:var(--ink);padding:0 12px;font:16px "Alegreya Sans",sans-serif}
+.log p{margin:0 0 8px;font-family:Alegreya,serif}
+.log h3{font-size:14px;color:var(--mut);margin:14px 0 6px}
+</style>
+
+<style>
+.start{height:100%;overflow:auto;display:grid;grid-template-rows:auto 1fr}
+.scene{height:min(46vh,420px);position:relative;overflow:hidden;background:#0d1410}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.ttl{position:absolute;left:max(5vw,16px);bottom:18px;right:16px}
+.ttl h1{font-size:clamp(34px,7vw,56px);text-shadow:0 2px 12px #000}
+.ttl p{margin:6px 0 0;color:#d9d2bd;font-size:17px;text-shadow:0 1px 6px #000}
+.setup{padding:20px max(5vw,16px) 28px;display:grid;gap:18px;max-width:680px;width:100%;margin:0 auto;align-content:start}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;min-height:52px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font-family:Cinzel,serif;font-size:20px}
+.seg button[aria-pressed=true]{background:var(--moss);color:#132012;border-color:var(--moss)}
+.lbl{font-weight:700;margin-bottom:8px}
+.names{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr))}
+.hint{color:var(--mut);font-size:15px;margin:0}
+.cnt{font-weight:500;color:var(--mut);margin-left:6px}
+.hbox{font-size:14px;color:var(--mut);margin:16px 0 8px}
+.hpick{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr))}
+.hpick button{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--pan);font-family:Cinzel,Georgia,serif;font-size:16px;text-align:left}
+.hpick button b{flex:none;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:14px}
+.hpick button[aria-pressed=true]{background:var(--moss);border-color:var(--moss);color:#132012}
+.hpick button[aria-pressed=true] b{border-color:#132012;background:#132012;color:var(--moss)}
+.hpick button:disabled{opacity:.45}
+.btn:disabled{opacity:.5}
+</style>
+
+<script>
+{
+/* ============ ÍCONES ============ */
+const IC = {
+  search:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg>',
+  person:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg>',
+  threat:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M5 3c2 4 2 9 0 18 3-4 5-6 7-6s4 2 7 6c-2-9-2-14 0-18-2 3-4 5-7 5S7 6 5 3z"/></svg>',
+  explore:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3" /><path d="M9 15l2-5 5-2-2 5z" fill="currentColor"/></svg>',
+  dark:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M15 3a9 9 0 1 0 6 15A8 8 0 0 1 15 3z"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12h-2"/></svg>',
+  menu:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>',
+  say:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 10v4h4l5 4V6L8 10z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+  lamp:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6M10 3v2h4V3M8 7h8l1 10H7z"/><path d="M12 10c1.5 1.6 1.5 3.4 0 5-1.5-1.6-1.5-3.4 0-5z" fill="currentColor"/><path d="M7 19h10"/></svg>',
+  close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'
+};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ============ ROTEIRO ============ */
+const ADV = 'Teias sobre Rhosgobel';
+const BAR = h => 55 + 6 * h;
+const by = arr => arr[Math.min(5, Math.max(2, S.h)) - 2];   // escala por nº de heróis (2..5)
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const BASE = 'caixa básica', CO = 'Caminhos Obscuros';
+const TILES = {
+  T1:{name:'Velha trilha', peca:'203A', desc:'floresta com caminho de terra', box:BASE, blk:1},
+  T2:{name:'Faias mortas', peca:'201A', desc:'arvoredo entre pedras antigas', box:BASE, blk:1},
+  T3:{name:'Riacho Escuro', peca:'207A', desc:'rio na floresta, com ponte', box:BASE, blk:1},
+  T4:{name:'Rhosgobel', peca:'209B', desc:'floresta densa com uma cabana', box:BASE, blk:2},
+  T5:{name:'Mata das Teias', peca:'304A', desc:'floresta densa com sentinelas de pedra', box:CO, blk:2},
+  T6:{name:'Ravina dos Orcs', peca:'302A', desc:'encosta íngreme com caminho', box:CO, blk:2},
+  T7:{name:'Boca da Toca', peca:'206A', desc:'buraco entre dois morrinhos', box:BASE, blk:3, cave:true},
+  T8:{name:'Ninho de Morlíth', peca:'303B', desc:'caverna com lago escuro', box:CO, blk:3, cave:true}
+};
+const pc = id => 'peça ' + TILES[id].peca;
+const BLOCKS = {1:'A orla', 2:'Rhosgobel', 3:'A toca'};
+const EN = {
+  goblin:{name:'Goblin Batedor', pl:'Goblins Batedores', box:BASE, hp:3, armor:0, dmg:2, fear:0, mv:2, alt:4, capataz:true, atk:[
+    {f:'O goblin salta de trás de uma raiz com a lâmina baixa.', n:'Agilidade'},
+    {f:'Uma faca enferrujada risca o ar perto do seu rosto.', n:'Força'},
+    {f:'O goblin guincha e cospe, rindo do seu susto.', n:'Espírito', x:'Depois deste ataque, descarte 1 inspiração.'},
+    {f:'Ele tenta passar a faca por baixo da sua guarda.', n:'Astúcia', x:'Se não sofrer dano neste ataque, ganhe 1 inspiração.'}]},
+  hunter:{name:'Orc Caçador', pl:'Orcs Caçadores', box:BASE, hp:4, armor:0, dmg:2, fear:0, mv:1, alt:2, ranged:true, capataz:true, atk:[
+    {f:'Uma flecha negra assobia entre os troncos.', n:'Agilidade'},
+    {f:'O orc mira com calma e solta a corda.', n:'Força'},
+    {f:'Flechas cravam no chão, cada vez mais perto.', n:'Sabedoria'},
+    {f:'Ele grita para os outros e atira de novo.', n:'Espírito', x:'Depois deste ataque, descarte 1 inspiração.'}]},
+  taskmaster:{name:'Orc Capataz', pl:'Orcs Capatazes', box:CO, hp:9, armor:2, dmg:3, fear:0, mv:1, alt:2, elite:true, atk:[
+    {f:'O chicote estala e enrosca no seu braço.', n:'Força'},
+    {f:'O capataz avança com a cimitarra erguida.', n:'Agilidade'},
+    {f:'"Mais rápido, vermes!" A ravina inteira responde.', n:'Espírito', x:'Depois deste ataque, cada outro orc e goblin se move 1 espaço em direção ao herói mais próximo.'},
+    {f:'Ele bate com o cabo da arma e ri da sua dor.', n:'Astúcia', x:'Depois deste ataque, vire 1 dano para cima.'}]},
+  warg:{name:'Warg Faminto', pl:'Wargs Famintos', box:BASE, hp:4, armor:0, dmg:3, fear:0, mv:3, alt:6, atk:[
+    {f:'O warg salta direto na sua garganta.', n:'Agilidade'},
+    {f:'Mandíbulas fecham na sua perna e puxam.', n:'Força'},
+    {f:'Um uivo bem no seu ouvido gela o sangue.', n:'Espírito'},
+    {f:'O lobo finge recuar e ataca pelo lado.', n:'Astúcia', x:'Depois deste ataque, descarte 1 inspiração.'}]},
+  spider:{name:'Aranha Gigante', pl:'Aranhas Gigantes', box:CO, hp:5, armor:1, dmg:2, fear:1, mv:3, alt:6, atk:[
+    {f:'A aranha cai do alto, presas primeiro.', n:'Agilidade'},
+    {f:'Patas peludas prendem você contra o tronco.', n:'Força', x:'Se sofrer dano neste ataque, descarte todas as vantagens.'},
+    {f:'Fios pegajosos cobrem seu rosto e seus olhos.', n:'Astúcia', x:'Depois deste ataque, vire 1 dano para cima.'},
+    {f:'Os olhos dela brilham verdes no escuro, todos ao mesmo tempo.', n:'Espírito'}]},
+  shadow:{name:'Homem da Sombra', pl:'Homens da Sombra', box:CO, hp:6, sorc:2, dmg:1, fear:2, mv:1, alt:2, ign:true, atk:[
+    {f:'Um frio de túmulo atravessa sua armadura.', n:'Espírito'},
+    {f:'Mãos de névoa apertam seu peito.', n:'Força'},
+    {f:'Sussurros dizem seu nome por dentro da cabeça.', n:'Sabedoria', x:'Depois deste ataque, vire 2 medo para cima.'},
+    {f:'A sombra desliza para trás de você sem tocar o chão.', n:'Agilidade'}]},
+  morlith:{name:'Morlíth', pl:'Morlíth', fig:'Cria de Ungoliant', box:CO, hp:0, armor:3, boss:true, mv:0}
+};
+const OBJ = {
+  1:{t:'Seguir o rastro', r:'Descubra o que aconteceu com os bichos de Radagast.'},
+  2:{t:'Libertar os cativos', r:'Corte os casulos antes que as aranhas voltem pra comer.'},
+  3:{t:'Acender o Fogo Pardo', r:'Ache a lanterna de Radagast dentro da casa.'},
+  4:{t:'Queimar o ninho', r:'Leve o Fogo Pardo ao fundo da toca e acabe com o que está fazendo ninho lá.'}
+};
+const INTRO = [
+  'Faz doze dias que nenhum tordo chega aos salões de Beorn. Hrodwyn, uma batedora beorning, encontrou vocês na Velha Estrada da Floresta com um recado curto: Radagast partiu para o sul no fim do inverno e deixou Rhosgobel aos cuidados dos bichos. Agora os bichos fugiram, e os que ficaram não voltam.',
+  'Hrodwyn seguiu o rastro até onde teve coragem. Viu fios brancos entre as árvores, grossos como corda, e luzes verdes que não eram vaga-lumes. Ouviu também vozes de orc.',
+  'A orla da floresta está à frente. O ar cheira a mofo e a algo doce demais. Seja o que for que tomou a casa do Mago Pardo, está fazendo ninho.'
+];
+const THR = [
+  {p:25, t:'Uivos na orla'},
+  {p:50, t:'A floresta fecha'},
+  {p:75, t:'Algo tem fome'}
+];
+const EXPLORED = 'Descarte a ficha de exploração. Quem explorou ganha 1 inspiração.';
+/* O que o herói vê antes de gastar a ação de interagir */
+const PRE = {
+  hrodwyn:{a:'Conversar', t:'A batedora beorning vigia a orla com o machado no ombro.'},
+  busca2:{a:'Buscar', t:'Penas de tordo espalhadas entre as raízes.'},
+  teias3:{a:'Destruir', t:'Fios grossos esticados de uma margem à outra do riacho.'},
+  hildor:{a:'Soltar', t:'Um casulo pendurado, do tamanho de um homem.'},
+  tordo:{a:'Soltar', t:'Um casulo pendurado num galho baixo. Ele se mexe.'},
+  snaga:{a:'Soltar', t:'Um casulo jogado perto da fogueira.'},
+  camp:{a:'Examinar', t:'Uma fogueira baixa, barracas de couro e gaiolas de vime.'},
+  casa:{a:'Buscar', t:'A casa do Mago Pardo, coberta de teia até o telhado.'},
+  eggs:{a:'Destruir', t:'Uma bolsa de ovos do tamanho de um barril.'}
+};
+
+/* ============ ESTADO ============ */
+const KEY = 'jime-rhosgobel-v2';
+let S = null, U = [], tab = 'cM', tts = null;
+const fresh = (names) => ({
+  v:2, h:names.length, heroes:names.map(n => ({name:n, out:false, ls:0})),
+  phase:'intro', round:1, threat:0, fired:[], obj:1,
+  tiles:{}, tok:[], groups:[], gid:0, tid:0, last:'T1',
+  f:{hrodwyn:null, busca2:false, teias3:false, hildor:false, tordo:false, snaga:null, freed:0, casa:0, eggs:0, portador:null, doom:null, portT8:true},
+  log:[], end:null
+});
+/* Salva sozinho a cada mudança: neste aparelho e, quando dá, na conta Claude da pessoa (só ela lê) */
+let lastJs = null, onStart = false, quit = false, baseAt = 0;
+const mark = () => { lastJs = JSON.stringify(Object.assign({}, S, {at:0})); };
+const save = () => {
+  if (!S) return;
+  const js = JSON.stringify(Object.assign({}, S, {at:0}));
+  if (js === lastJs) return;
+  lastJs = js;
+  if (S.h) S.at = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {}
+  cloudQueue();
+};
+const CL = {ref:null, ready:false, busy:false, again:false, t:null, remote:null};
+const cloudQueue = () => { if (!CL.ready) return; clearTimeout(CL.t); CL.t = setTimeout(cloudWrite, 1200); };
+const cloudWrite = async () => {
+  if (!CL.ready || !S) return;
+  if (CL.busy) { CL.again = true; return; }
+  CL.busy = true; CL.again = false;
+  const copy = JSON.parse(JSON.stringify(S));
+  try { await CL.ref.set({at:copy.at || Date.now(), S:JSON.stringify(copy)}); CL.remote = copy; } catch(e) {}
+  CL.busy = false;
+  if (CL.again) cloudWrite();
+};
+const cloudFlush = () => { clearTimeout(CL.t); cloudWrite(); };
+const norm = d => { if (d && d.h) { if (d.heroes) d.heroes.forEach(h => { if (h.ls == null) h.ls = 0; }); if (d.phase === 'shadow') { d.phase = 'action'; d.f.inSh = false; } } return d; };
+const live = d => !!(d && d.h && !d.end);
+/* vale o estado mais recente entre o aparelho e a conta, inclusive uma partida apagada ou terminada */
+const best = () => { const l = norm(load()), r = norm(CL.remote ? JSON.parse(JSON.stringify(CL.remote)) : null); const n = ((r && r.at) || 0) > ((l && l.at) || 0) ? r : l; return live(n) ? n : null; };
+const when = t => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'agora há pouco'; if (m < 60) return `há ${m} min`; const h = Math.round(m / 60); if (h < 24) return `há ${h} h`; return 'em ' + new Date(t).toLocaleDateString('pt-BR'); };
+const cloudInit = async () => {
+  try {
+    if (!window.claude?.use) return;
+    const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+    if (!db || !user) return;
+    const uid = await user.id();
+    if (!uid) return;
+    const ref = db.collection('data/users/' + uid).doc('rhosgobel');
+    let tm; const snap = await Promise.race([ref.get(), new Promise((_, rej) => { tm = setTimeout(() => rej(new Error('timeout')), 10000); })]);
+    clearTimeout(tm);
+    if (snap && snap.exists) { try { const d = snap.data(); CL.remote = JSON.parse(d.S); CL.remote.at = d.at; } catch(e) {} }
+    CL.ref = ref; CL.ready = true;
+  } catch(e) { return; }
+  const r = norm(CL.remote ? JSON.parse(JSON.stringify(CL.remote)) : null);
+  if (onStart) { startScreen(); return; }
+  if (live(S) && live(r) && (r.at || 0) > baseAt + 1000) {
+    show({kick:'Partida salva', title:'Há outra partida salva na sua conta', notes:[{c:'', t:`Rodada ${r.round}, salva ${when(r.at)}, com ${r.heroes.map(h => h.name).join(', ')}. Esta tela está na rodada ${S.round}.`}], choices:[
+      {label:'Carregar a da conta', primary:true, fn:() => { S = r; U = []; baseAt = r.at || 0; mark(); }},
+      {label:'Ficar com esta', fn:() => { cloudQueue(); }}]});
+    return;
+  }
+  if (live(S) && (!live(r) || (S.at || 0) > (r.at || 0))) cloudQueue();
+};
+const load = () => { try { let j = localStorage.getItem(KEY); if (!j) j = localStorage.getItem('jime-rhosgobel-v1'); if (!j) return null; const d = JSON.parse(j); if (d && d.heroes) d.heroes.forEach(h => { if (h.ls == null) h.ls = 0; }); return d; } catch(e) { return null; } };
+const snap = () => { U.push(JSON.stringify(S)); if (U.length > 60) U.shift(); };
+const undo = () => { if (!U.length) return; S = JSON.parse(U.pop()); Q.length = 0; cur = null; drawSheet(); render(); };
+
+const placeTile = (id, explored) => { S.tiles[id] = {x:!!explored, dark:false, darkAll:false, isNew:true}; if (explored) S.last = id; };
+const addTok = (tile, type, ev, label, k) => { S.tok.push({id:++S.tid, tile, type, ev, label, k: k || farParent(tile, S.tok.map(o => o.k)), isNew:true}); };
+const rmTok = ev => { S.tok = S.tok.filter(t => t.ev !== ev); };
+const unexplored = () => Object.values(S.tiles).filter(t => !t.x).length;
+const threatToks = () => S.tok.filter(t => t.type === 'threat').length;
+const LETTERS = 'ABCDEFGHIJ';
+const spawn = (kind, n, where, at) => {
+  if (n <= 0) return null;
+  const d = EN[kind];
+  const hp = kind === 'morlith' ? 6 + 4 * S.h : d.hp;
+  const same = S.groups.filter(g => g.kind === kind).length;
+  const g = {id:++S.gid, kind, hp:Array(n).fill(hp), max:hp, sunder:0, ex:false, step:0, tag: LETTERS[same] || '', isNew:true, at: at || farHeroes(S.last || 'T1')};
+  S.groups.push(g);
+  const who = kind === 'morlith' ? `Morlíth (figura da ${d.fig}, ${d.box})` : `${n} ${n > 1 ? d.pl : d.name} (${d.box})`;
+  return {g, txt:`Coloque ${who} ${where}.` + (same ? ` É o grupo ${g.tag}: marque com um estandarte pra diferenciar.` : '')};
+};
+const logIt = (t, paras) => S.log.push({r:S.round, t, p:paras});
+const alive = () => S.heroes.filter(h => !h.out);
+
+/* ============ FILA DE TELAS ============ */
+const Q = []; let cur = null, armed = false, ins = null;
+const show = o => { if (ins !== null) Q.splice(ins++, 0, o); else Q.push(o); if (!cur) nextSheet(); };
+const nextSheet = () => { cur = Q.shift() || null; drawSheet(); if (!cur) render(); };
+const finish = () => { cur = null; nextSheet(); };
+/* telas abertas por um botão entram logo depois da tela atual, na ordem em que foram pedidas */
+const run = fn => { ins = 0; try { fn(); } finally { ins = null; } };
+
+/* ============ AMEAÇA ============ */
+const addThreat = (n) => {
+  if (S.end) return;
+  S.threat = Math.max(0, S.threat + n);
+  if (n > 0) checkThr();
+};
+const checkThr = () => {
+  const max = BAR(S.h);
+  for (const th of THR) {
+    if (S.fired.includes(th.p) || S.threat < max * th.p / 100) continue;
+    S.fired.push(th.p);
+    show(thrSheet(th.p));
+  }
+  if (S.threat >= max) lose('threat');
+};
+const thrKick = p => `Ameaça · ${Math.ceil(BAR(S.h) * p / 100)}`;
+const thrSheet = p => {
+  if (p === 25) {
+    const sp = spawn('warg', by([1,2,2,3]), 'na peça explorada mais longe dos heróis', farHeroes(farTileFromHeroes()));
+    return {kick:thrKick(p), title:'Uivos na orla', story:['Um uivo longo corre pelas copas, e outro responde mais perto. Os lobos sentiram cheiro de sangue fresco na floresta.'], notes:[{c:'inst', t:sp.txt}]};
+  }
+  if (p === 50) {
+    const tl = S.last;
+    const st = S.tiles[tl], kd = farHeroes(tl, true), newDk = st && !st.darkAll;
+    const sp = spawn('spider', by([1,1,2,2]), newDk ? 'no espaço dessa ficha de escuridão' : `num espaço vazio da ${pc(tl)} (${TILES[tl].name})`, kd);
+    if (newDk) { st.dark = true; st.dk = (st.dk || []).concat(kd); }
+    return {kick:thrKick(p), title:'A floresta fecha', story:['Os fios se espalham de galho em galho até apagar o pouco céu que restava. Coisas descem pelas sombras novas.'], notes:[
+      ...(newDk ? [{c:'inst', t:`Coloque 1 ficha de escuridão num espaço vazio da ${pc(tl)} (${TILES[tl].name}).`}] : []),
+      {c:'inst', t:sp.txt}]};
+  }
+  // 75%
+  const boss = S.groups.find(g => g.kind === 'morlith');
+  if (S.f.hrodwyn === 'sent') {
+    S.threat = Math.max(0, S.threat - 8);
+    const o = {kick:thrKick(p), title:'Os beornings chegam', story:['Um berro de trompa rasga a floresta. Hrodwyn chegou, e não veio sozinha: homens enormes de machado e tocha entram pela orla queimando teia.'], notes:[{c:'', t:'Reduza a ameaça em 8.'}]};
+    if (boss) {
+      const before = boss.hp[0]; boss.hp[0] = Math.max(0, before - 4);
+      o.notes.push({c:'', t:`Aplique 4 golpes com perfurar em Morlíth (vida ${before} → ${boss.hp[0]}).`});
+      if (boss.hp[0] <= 0) { S.groups = S.groups.filter(g => g !== boss); o.after = () => win('boss'); }
+      return o;
+    }
+    const gs = S.groups.filter(g => g.hp.length);
+    if (gs.length) {
+      o.notes.push({c:'inst', t:'O grupo de inimigos mais próximo dos heróis é derrotado. Qual é?'});
+      o.choices = gs.map(g => ({label: gname(g) + ` · ${g.hp.length} fig.`, fn:() => { S.groups = S.groups.filter(x => x !== g); }}));
+    }
+    return o;
+  }
+  if (boss) {
+    const before = boss.hp[0]; boss.hp[0] = Math.min(boss.max, before + 4);
+    return {kick:thrKick(p), title:'A Tecelã tem fome', story:['No fundo da toca, Morlíth suga o que resta de um casulo. As feridas dela se fecham.'], notes:[{c:'', t:`Morlíth recupera 4 de vida (${before} → ${boss.hp[0]}).`}]};
+  }
+  return {kick:thrKick(p), title:'Algo tem fome', story:['Um som molhado vem de debaixo da terra, como algo enorme mastigando devagar. A coragem de vocês escorre junto com o suor.'], notes:[{c:'warn', t:'Cada herói sofre 2 medo; negado por Espírito.'}]};
+};
+
+/* ============ FIM DE JOGO ============ */
+const lose = why => {
+  if (S.end) return;
+  S.end = {win:false, why}; S.phase = 'end';
+  const txt = why === 'threat'
+    ? ['Os fios fecham a trilha atrás de vocês. Vocês escapam para o oeste carregando quem puderam, e Rhosgobel some debaixo da seda branca. Na primavera, a teia chega à Velha Estrada da Floresta.']
+    : ['Um companheiro caiu, e o resto do grupo não consegue terminar o que veio fazer. Vocês recuam carregando o ferido, e a floresta se fecha às suas costas. Rhosgobel fica para a Tecelã.'];
+  logIt('Derrota', txt);
+  show({kick:'Fim', title:`${ADV}: Derrota`, story:txt, notes:[{c:'', t: why === 'threat' ? 'A ameaça chegou ao máximo.' : 'Um herói foi derrotado e o objetivo final não foi cumprido a tempo.'}], end:true});
+};
+const win = how => {
+  if (S.end) return;
+  S.end = {win:true, how}; S.phase = 'end';
+  const txt = how === 'eggs'
+    ? ['O Fogo Pardo toca a bolsa e a seda pega como palha seca. Morlíth solta um som que não é de bicho nenhum e foge para o fundo da terra. Quando vocês saem da toca, um tordo já canta no telhado de Rhosgobel.']
+    : ['A Tecelã desaba sobre os próprios ovos e as pernas param uma a uma. A floresta fica em silêncio. Os ovos ainda pulsam, mas sem a mãe nenhum vai eclodir antes do inverno.'];
+  const ep = [];
+  if (S.f.hrodwyn === 'sent') ep.push('Os beornings ficam mais uma semana, limpando a orla com fogo e machado.');
+  if (S.f.hrodwyn === 'guide') ep.push('Hrodwyn leva a notícia a Beorn, que manda dizer que a casa dele está aberta pra vocês.');
+  if (S.f.snaga === 'freed') ep.push('Dias depois, orcs de Dol Guldur rondam a orla. Alguém contou a eles quem queimou o ninho.');
+  logIt('Vitória', txt.concat(ep));
+  show({kick:'Fim', title:`${ADV}: Vitória!`, story:txt.concat(ep), notes:[{c:'', t:`Concluída na rodada ${S.round}, com ameaça ${S.threat} de ${BAR(S.h)}.`}], end:true});
+};
+
+/* ============ OBJETIVOS ============ */
+const checkObj = () => {
+  if (S.end) return;
+  if (S.obj === 1 && S.f.busca2 && S.f.teias3) {
+    S.obj = 2;
+    placeTile('T4', true); placeTile('T5', false); placeTile('T6', false);
+    const a4 = farParent('T4'), b4 = farParent('T4', [a4]); addTok('T4', 'person', 'hildor', 'Casulo pendurado', a4); addTok('T4', 'search', 'casa', 'A casa do Mago Pardo', b4);
+    const s = ['Os fios convergem para o norte, para uma clareira onde nenhuma fumaça sobe da chaminé.'];
+    logIt('Objetivo 1 cumprido', s);
+    show({kick:'Objetivo cumprido', title:'Rhosgobel', story:s, tilesNew:['T4','T5','T6'], notes:[
+      {c:'inst', t:`Coloque a ${pc('T4')} (já explorada) encostada na ${pc('T2')}. Encoste as peças ${TILES.T5.peca} e ${TILES.T6.peca} na ${pc('T4')}, cada uma com 1 ficha de exploração. Siga a posição do mapa do app.`},
+      {c:'inst', t:`Na ${pc('T4')}, coloque 1 ficha de pessoa e 1 ficha de busca no espaço mais longe de onde os heróis vão chegar.`},
+      {c:'', t:'Objetivo: ' + OBJ[2].t + '. ' + OBJ[2].r}]});
+  }
+  if (S.obj === 2 && S.f.freed >= 2) {
+    S.obj = 3; addThreat(-4);
+    const s = ['Os cativos soltos tremem, mas estão vivos. A casa do Mago já não parece tão morta, e se há lá dentro algo que espante aranhas, a hora de achar é agora.'];
+    logIt('Objetivo 2 cumprido', s);
+    show({kick:'Objetivo cumprido', title:'Os cativos estão livres', story:s, notes:[{c:'', t:'Reduza a ameaça em 4.'}, {c:'', t:'Objetivo: ' + OBJ[3].t + '. ' + OBJ[3].r}]});
+  }
+};
+
+/* ============ EVENTOS ============ */
+const T = (need, stat, ok, bad, extra) => Object.assign({need, stat, ok, bad}, extra || {});
+const EVENTS = {
+  explore_T2: () => ({kick:'Exploração · ' + pc('T2'), title:'Faias mortas', story:['As faias estão cinzentas, com a casca soltando em tiras. Penas de tordo forram o chão.'],
+    notes:[{c:'inst', t:`Coloque 1 ficha de busca na ${pc('T2')}, no espaço mais longe de onde o herói entrou.`}, {c:'', t:EXPLORED}],
+    apply:() => { addTok('T2', 'search', 'busca2', 'Penas e fios'); }}),
+  explore_T3: () => ({kick:'Exploração · ' + pc('T3'), title:'Riacho Escuro', story:['A água corre preta e lenta. Algo se mexe nos fios esticados de margem a margem.'],
+    notes:[{c:'inst', t:`Coloque 1 ficha de ameaça na ${pc('T3')}, no espaço mais longe de onde o herói entrou.`}, {c:'', t:EXPLORED}],
+    apply:() => { addTok('T3', 'threat', 'teias3', 'Teias no riacho'); }}),
+  explore_T5: () => ({kick:'Exploração · ' + pc('T5'), title:'Mata das Teias', story:['Casulos pendem dos galhos como frutas podres. Um deles se mexe.'],
+    apply:() => { const k5 = farParent('T5'); addTok('T5', 'person', 'tordo', 'Casulo que se mexe', k5); S.tiles.T5.dark = true; S.tiles.T5.dk = [k5]; const sp = spawn('spider', by([1,1,2,2]), 'no espaço da peça mais longe dos heróis', farHeroes('T5')); return [{c:'inst', t:`Coloque 1 ficha de pessoa e, no mesmo espaço, 1 ficha de escuridão, no espaço da ${pc('T5')} mais longe de onde o herói entrou.`}, {c:'inst', t:sp.txt}, {c:'', t:EXPLORED}]; }}),
+  explore_T6: () => ({kick:'Exploração · ' + pc('T6'), title:'Ravina dos Orcs', story:['Fumaça de fogueira, ossos roídos e gaiolas de vime vazias.'],
+    apply:() => { const a6 = farParent('T6'), b6 = farParent('T6', [a6]); addTok('T6', 'person', 'snaga', 'Casulo perto da fogueira', a6); addTok('T6', 'threat', 'camp', 'Acampamento orc', b6); const sp = spawn('goblin', by([2,3,3,4]), 'no espaço da peça mais longe dos heróis', farHeroes('T6')); return [{c:'inst', t:`Coloque 1 ficha de pessoa e 1 ficha de ameaça na ${pc('T6')}, nos espaços mais longe de onde o herói entrou.`}, {c:'inst', t:sp.txt}, {c:'', t:EXPLORED}]; }}),
+  explore_T7: () => ({kick:'Exploração · ' + pc('T7'), title:'Boca da Toca', story:['Ossos de cervo forram a entrada. O ar esfria de uma vez.'],
+    apply:() => { S.tiles.T7.dark = true; S.tiles.T7.darkAll = true; placeTile('T8', false); const sp = spawn('shadow', 1, 'no espaço da peça mais longe dos heróis', farHeroes('T7')); return [{c:'warn', t:`A ${pc('T7')} inteira está na escuridão (não precisa de ficha).`}, {c:'inst', t:sp.txt}, {c:'inst', t:`Coloque a ${pc('T8')} (${TILES.T8.box}) encostada na ${pc('T7')}, com 1 ficha de exploração.`}, {c:'', t:EXPLORED}]; }, tilesNew:['T8']}),
+  explore_T8: () => ({kick:'Exploração · ' + pc('T8'), title:'Ninho de Morlíth', story:['Sobre uma bolsa de ovos do tamanho de um barril, algo enorme desdobra as pernas. Olhos demais refletem a luz.'],
+    apply:() => { S.tiles.T8.dark = true; S.tiles.T8.darkAll = true; const ke = farParent('T8'); addTok('T8', 'search', 'eggs', 'Bolsa de ovos', ke); const sp = spawn('morlith', 1, 'num espaço vizinho ao da bolsa de ovos', nbrs(ke).filter(k => tileOf(k) === 'T8')[0] || ke); return [{c:'warn', t:`A ${pc('T8')} inteira está na escuridão.`}, {c:'inst', t:`Coloque 1 ficha de busca no espaço mais fundo da ${pc('T8')}.`}, {c:'inst', t:sp.txt}, {c:'', t:EXPLORED}]; }}),
+
+  hrodwyn: () => ({kick:'Pessoa · ' + pc('T1'), title:'Hrodwyn', story:['"Os fios começam depois do riacho. Eu não passo dali sem fogo."'],
+    choices:[
+      {label:'Pedir que ela guie vocês', fn:() => { S.f.hrodwyn = 'guide'; rmTok('hrodwyn'); show({kick:'Pessoa · ' + pc('T1'), title:'Hrodwyn guia', story:['Ela aponta as trilhas que os bichos usavam e onde o chão é firme.'], notes:[{c:'', t:'Cada herói ganha 1 inspiração. Descarte a ficha de pessoa.'}]}); }},
+      {label:'Mandá-la chamar os beornings', fn:() => { S.f.hrodwyn = 'sent'; rmTok('hrodwyn'); show({kick:'Pessoa · ' + pc('T1'), title:'Hrodwyn parte', story:['Ela some entre as árvores sem olhar pra trás. "Aguentem até eu voltar."'], notes:[{c:'', t:'Descarte a ficha de pessoa.'}]}); }}
+    ]}),
+  busca2: () => ({kick:'Busca · ' + pc('T2'), title:'Penas e fios', story:['As penas estão presas em algo pegajoso que some entre as raízes.'],
+    test:T(2, 'Sabedoria',
+      () => { S.f.busca2 = true; rmTok('busca2'); return {story:['As penas estão presas nos fios. Os pássaros não fugiram, foram arrastados para o norte.'], notes:[{c:'', t:'Descarte a ficha de busca.'}], after:checkObj}; },
+      () => ({story:['O fio gruda na mão e puxa com força. Você se solta, mas não sem custo.'], notes:[{c:'warn', t:'Sofra 1 dano. A ficha de busca continua no mapa.'}]}))}),
+  teias3: () => ({kick:'Ameaça · ' + pc('T3'), title:'Teias no riacho', story:['Ao cortar os primeiros fios, a copa inteira treme.'],
+    choices:[{label:'Continuar', primary:true, fn:() => { S.f.teias3 = true; const kt = tokK('teias3'); rmTok('teias3'); const sp = spawn('spider', by([1,2,2,2]), 'no espaço da ficha', kt); show({kick:'Ameaça · ' + pc('T3'), title:'Elas descem', notes:[{c:'', t:'Descarte a ficha de ameaça.'}, {c:'inst', t:sp.txt}]}); checkObj(); }}]}),
+  hildor: () => casulo('hildor', 'T4'),
+  tordo: () => casulo('tordo', 'T5'),
+  snaga: () => casulo('snaga', 'T6'),
+  camp: () => ({kick:'Ameaça · ' + pc('T6'), title:'Acampamento orc', story:['Vocês chutam a fogueira e as gaiolas rolam pela ravina.'],
+    choices:[{label:'Continuar', primary:true, fn:() => { show(campSheet()); }}]}),
+  casa: () => {
+    if (S.obj < 3) return {kick:'Busca · ' + pc('T4'), title:'A casa do Mago Pardo', story:['A porta está selada por teias grossas como corda. Alguém deve saber de outra entrada.'], notes:[{c:'', t:'A ficha de busca continua no mapa.'}]};
+    const target = Math.max(2, by([6,7,9,10]) - (S.f.hildor ? 2 : 0));
+    return {kick:'Busca · ' + pc('T4'), title:'A casa do Mago Pardo', story:['Dentro, tudo cheira a ervas e penas. Prateleiras, vidros, ninhos vazios. Em algum lugar aqui está a lanterna.'],
+      test:T(target, 'Sabedoria ou Astúcia', null, null, {cum:'casa', after:closed => {
+        if (closed) return casaDone();
+        addThreat(1);
+        return {story:['Algo arranha o telhado. Vocês continuam procurando.'], notes:[{c:'warn', t:'Aumente a ameaça em 1. A ficha de busca continua no mapa.'}]};
+      }})};
+  },
+  eggs: () => ({kick:'Busca · ' + pc('T8'), title:'Bolsa de ovos', story:['A seda pulsa devagar, quente como pele.'],
+    choices:[
+      {label:'Quem interage está no espaço do Portador', primary:true, fn:() => {
+        const target = by([6,8,10,12]);
+        show({kick:'Busca · ' + pc('T8'), title:'Queimar os ovos', story:['A chama castanha lambe a seda, que encolhe e chia.'], test:T(target, 'Espírito', null, null, {cum:'eggs', after:closed => {
+          if (closed) { win('eggs'); return null; }
+          return {story:['A seda chia e escurece, mas ainda não pegou de vez.']};
+        }})});
+      }},
+      {label:'Não está', fn:() => { show({kick:'Busca · ' + pc('T8'), title:'Bolsa de ovos', story:['Sem fogo, não há como queimar isso.'], notes:[{c:'', t:'A ficha de busca continua no mapa.'}]}); }}
+    ]})
+};
+const casulo = (who, tile) => ({kick:'Pessoa · ' + pc(tile), title:'Casulo', story:['Fios grossos enrolados em volta de algo do tamanho de um homem.'],
+  test:T(2, 'Força ou Agilidade (à escolha do herói)',
+    () => cutOpen(who),
+    () => { addThreat(2); return {story:['O fio vibra, e a vibração corre pela floresta inteira até lugares que vocês não querem conhecer.'], notes:[{c:'warn', t:'Aumente a ameaça em 2. A ficha de pessoa continua no mapa.'}]}; })});
+const cutOpen = who => {
+  rmTok(who);
+  if (who === 'hildor') { S.f.hildor = true; S.f.freed++; return {story:['Um lenhador de Rhosgobel, magro e pálido. "O Mago guardava uma lanterna na despensa. Aranha nenhuma chega perto daquela luz."'], notes:[{c:'', t:'Hildor está livre. Descarte a ficha de pessoa.'}], after:checkObj}; }
+  if (who === 'tordo') { S.f.tordo = true; S.f.freed++; return {story:['Um tordo enorme sacode a teia das asas e canta alto, como se o sol tivesse voltado.'], notes:[{c:'', t:'Cada herói descarta 1 medo. Descarte a ficha de pessoa.'}], after:checkObj}; }
+  return {story:['Dentro do casulo há um goblin, mais assustado que vocês.'], choices:[
+    {label:'Libertar e interrogar', fn:() => {
+      S.f.snaga = 'freed'; S.f.freed++;
+      const campOn = S.tok.some(t => t.ev === 'camp');
+      show({kick:'Pessoa · ' + pc('T6'), title:'Snaga', story:['"O Capataz troca prisioneiros por passagem na floresta. E a Tecelã tem a barriga sem couraça." Antes que alguém segure, ele dispara ravina abaixo gritando pros amigos.'], notes:[{c:'', t:'Conta como cativo liberto. Descarte a ficha de pessoa.'}]});
+      if (campOn) show(campSheet(true));
+      checkObj();
+    }},
+    {label:'Deixar no casulo', fn:() => {
+      S.f.snaga = 'left';
+      show({kick:'Pessoa · ' + pc('T6'), title:'Snaga', story:['Vocês dão as costas. Os gritos param de repente.'], notes:[{c:'warn', t:'Cada herói sofre 1 medo; negado por Espírito. Não conta como cativo liberto. Descarte a ficha de pessoa.'}]});
+    }}
+  ]};
+};
+const campSheet = (alarm) => {
+  const kc = tokK('camp'); rmTok('camp');
+  const a = spawn('taskmaster', 1, 'no espaço da ficha de ameaça', kc);
+  const b = spawn('hunter', by([1,1,2,2]), 'no mesmo espaço', kc);
+  return {kick:'Ameaça · ' + pc('T6'), title: alarm ? 'O acampamento acorda' : 'O Capataz', story:[alarm ? 'Tambores na ravina. O aviso de Snaga chegou.' : 'Um orc enorme sai da barraca de couro estalando o chicote.'], notes:[{c:'inst', t:a.txt}, {c:'inst', t:b.txt}, {c:'', t:'Descarte a ficha de ameaça.'}, {c:'', t:'Regra da aventura: enquanto o Orc Capataz estiver no mapa, goblins e orcs caçadores causam +1 dano.'}]};
+};
+const casaDone = () => {
+  S.obj = 4; placeTile('T7', false);
+  const s = ['Entre vidros de ervas e ninhos vazios, vocês acham uma lanterna de latão. A chama acende sozinha, castanha como folha de outono.'];
+  logIt('Objetivo 3 cumprido', s);
+  return {title:'O Fogo Pardo', story:s, tilesNew:['T7'], notes:[
+    {c:'', t:'Cada herói descarta até 2 cartas de dano ou medo viradas para baixo. Descarte a ficha de busca.'},
+    {c:'inst', t:`Coloque a ${pc('T7')} (${TILES.T7.box}) encostada na ${pc('T5')}, como no mapa do app, com 1 ficha de exploração.`},
+    {c:'', t:'Objetivo: ' + OBJ[4].t + '. ' + OBJ[4].r},
+    {c:'', t:'Regra da aventura · Fogo Pardo: o espaço do Portador não está na escuridão, e aranhas causam 1 dano a menos ao Portador.'}],
+    pickHero:{q:'Quem completou o teste e vira o Portador?', fn:i => { S.f.portador = i; }}};
+};
+
+/* ============ INIMIGOS ============ */
+const gname = g => EN[g.kind].name + (g.tag && S.groups.filter(x => x.kind === g.kind).length > 1 || g.tag !== 'A' ? ' ' + g.tag : '');
+const armorOf = g => {
+  const d = EN[g.kind];
+  if (g.kind === 'morlith') return Math.max(1, 3 - (S.f.snaga === 'freed' ? 1 : 0) - (S.f.portT8 && S.f.portador != null ? 1 : 0) - g.sunder);
+  return Math.max(0, (d.armor || 0) - g.sunder);
+};
+const capatazAlive = () => S.groups.some(g => g.kind === 'taskmaster' && g.hp.length);
+const MORL = [
+  {t:'Picada', f:'As presas descem como lanças.', l:'3 dano. Negado por Agilidade. Se sofrer dano neste ataque, sofra 1 medo extra.'},
+  {t:'Presença', f:'Olhos demais se viram para vocês ao mesmo tempo.', l:`Cada herói na ${'peça ' + TILES.T8.peca} sofre 2 medo. Negado por Espírito.`},
+  {t:'Teia', f:'Um jato de seda prende você ao chão da caverna.', l:'2 dano. Negado por Força. Se sofrer dano neste ataque, descarte todas as vantagens.'}
+];
+/* monta um ataque no formato do app: texto, dano e medo, atributo que nega e efeito extra */
+const attackOf = (g, kick, target) => {
+  const d = EN[g.kind];
+  if (g.kind === 'morlith') { const m = MORL[g.step % 3]; g.step++; return {kick, title:'Morlíth · ' + m.t, story:[m.f], notes:[{c:'warn', t:(target ? target + ': ' : '') + m.l}]}; }
+  const a = pick(d.atk), extra = g.hp.length - 1, cb = d.capataz && capatazAlive() ? 1 : 0;
+  const dmg = d.dmg + extra + cb, fear = d.fear || 0;
+  const n = [{c:'warn', t:`${dmg} dano${fear ? `, ${fear} medo` : ''}. Negado por ${a.n}.` + (a.x ? ' ' + a.x : '')}];
+  if (extra || cb) n.push({c:'', t:'Já somado:' + (extra ? ` +${extra} pelas figuras extras do grupo` : '') + (extra && cb ? ' e' : '') + (cb ? ' +1 do Orc Capataz' : '') + '.'});
+  if (g.kind === 'spider' && S.f.portador != null) n.push({c:'', t:'Se o alvo for o Portador do Fogo Pardo, sofre 1 dano a menos.'});
+  return {kick, title:gname(g) + (target ? ' ataca ' + target : ''), story:[a.f], notes:n};
+};
+const moveLine = (g, target) => {
+  const d = EN[g.kind], ign = d.ign ? ', ignorando terreno e bordas pretas' : '';
+  return `Mover ${d.mv}${ign}: Ataque${d.ranged ? ' à distância' : ''} ${target} (ou o herói mais próximo).`;
+};
+const altLine = g => {
+  const d = EN[g.kind];
+  if (d.ranged) return `Mova-se ${d.alt} espaços em direção a um espaço vizinho ao do herói mais próximo.`;
+  return `Mova-se ${d.alt} espaços em direção ao herói mais próximo${d.ign ? ', ignorando terreno e bordas pretas' : ''}.`;
+};
+const actSheet = g => {
+  const kick = 'Fase da Sombra · Ativação';
+  if (g.ex) return {kick, title:gname(g), notes:[{c:'', t:'Este grupo está atordoado: a ativação dele termina. Ele fica pronto no fim da Fase da Sombra.'}]};
+  if (g.kind === 'morlith') {
+    const times = S.h >= 4 ? 2 : 1, lines = [];
+    for (let i = 0; i < times; i++) { const m = MORL[(g.step + i) % 3]; lines.push({c:'warn', t:`${m.t}: ${m.l}`}); }
+    g.step += times;
+    return {kick, title:'Morlíth', notes:[{c:'', t:`Morlíth não se move. Ela ataca heróis na ${pc('T8')} e evita o Portador enquanto houver outro alvo.`}, ...lines]};
+  }
+  const target = pick(alive().map(h => h.name).concat(alive().length ? [] : ['o herói mais próximo']));
+  return {kick, title:gname(g) + (g.hp.length > 1 ? ` · ${g.hp.length} figuras` : ''), notes:[{c:'inst', t:moveLine(g, target)}],
+    choices:[
+      {label:'Atacar', primary:true, fn:() => show(attackOf(g, kick, target))},
+      {label:'Sem alvo', fn:() => show({kick, title:gname(g), notes:[{c:'inst', t:altLine(g)}, {c:'', t:'O inimigo pode atacar agora?'}], choices:[
+        {label:'Sim', primary:true, fn:() => show(attackOf(g, kick))},
+        {label:'Não', fn:() => {}}]})}
+    ]};
+};
+
+/* ============ FASE DA SOMBRA ============ */
+const askEndRound = () => { if (S.end) return; show({kick:`Rodada ${S.round}`, title:'Encerrar a Fase de Ação?', dismiss:true, choices:[
+  {label:'Confirmar', primary:true, fn:shadowPhase}, {label:'Cancelar', fn:() => {}}]}); };
+const shadowPhase = () => {
+  snap();
+  const d = S.f.doom;
+  if (d && ((!d.sh && d.r === S.round) || (d.sh && d.r < S.round))) { lose('hero'); return; }
+  S.phase = 'shadow'; S.f.inSh = true;
+  S.groups.forEach(g => g.isNew = false);
+  S.tok.forEach(t => t.isNew = false);
+  Object.values(S.tiles).forEach(t => t.isNew = false);
+  show({kick:`Rodada ${S.round}`, title:'Fase da Sombra', notes:[{c:'', t: S.groups.length ? 'Os inimigos se ativam. Resolva cada ativação na ordem.' : 'Não há inimigos no mapa.'}]});
+  S.groups.filter(g => g.hp.length).forEach(g => show(actSheet(g)));
+  const darks = Object.entries(S.tiles).filter(([, t]) => t.dark);
+  if (darks.length) show({kick:'Fase da Sombra', title:'Etapa da Escuridão', notes:[
+    {c:'warn', t:'Cada herói na escuridão sofre 2 medo; negado por Espírito.'},
+    {c:'', t:'Na escuridão: ' + darks.map(([id, t]) => t.darkAll ? `a ${pc(id)} inteira` : `os espaços com ficha de escuridão na ${pc(id)}`).join('; ') + '.'},
+    ...(S.f.portador != null ? [{c:'', t:'O espaço do Portador do Fogo Pardo não está na escuridão.'}] : [])]});
+  const up = 2 * S.h + threatToks() + unexplored();
+  show({kick:'Fase da Sombra', title:'Ameaça', story:['A sombra se adensa sobre a floresta.'], notes:[{c:'', t:`Aumente a ameaça em ${up}.`}, {c:'', t:`${2 * S.h} pelos heróis, ${threatToks()} por fichas de ameaça no mapa e ${unexplored()} por peças inexploradas.`}],
+    onOk:() => { addThreat(up); S.groups.forEach(g => g.ex = false); if (!S.end) show({kick:'Fase de Reagrupamento', title:'Reagrupar', notes:[{c:'', t:'Cada herói restaura o baralho e examina 2.'}], onOk:() => { S.round++; S.phase = 'action'; S.f.inSh = false; }}); }});
+};
+
+/* ============ ATAQUE DOS HERÓIS ============ */
+const KW = [['pierce','Perfurar'],['sunder','Rachar'],['smite','Castigar'],['lethal','Letal'],['stun','Atordoar'],['cleave','Fender']];
+const attackSheet = g => {
+  const d = EN[g.kind];
+  let hits = 0, idx = 0; const kw = {};
+  const o = {kick:'Atacar', title:gname(g), dismiss:true, custom:true};
+  o.html = () => `
+    <p class="note">${d.sorc ? 'Feitiçaria ' + d.sorc : 'Armadura ' + armorOf(g)} · vida ${g.hp.join(', ')}${d.boss ? ' · não sofre letal' : ''}</p>
+    ${g.hp.length > 1 ? `<div class="lbl">Qual figura?</div><div class="pick" id="fp">${g.hp.map((h, i) => `<button data-i="${i}" aria-pressed="${i === idx}">Figura ${i + 1} · vida ${h}</button>`).join('')}</div>` : ''}
+    <div class="test"><b>Quantos golpes?</b><small>Some os golpes da arma com os sucessos que você gastou.</small>
+    <div class="step"><button data-d="-1" aria-label="menos">−</button><output id="hv">${hits}</output><button data-d="1" aria-label="mais">+</button></div></div>
+    <div class="kw">${KW.map(([k, l]) => `<label><input type="checkbox" id="kw-${k}" ${kw[k] ? 'checked' : ''}${k === 'lethal' && d.boss ? ' disabled' : ''}>${l}</label>`).join('')}</div>
+    ${g.kind === 'morlith' && S.f.portador != null ? `<div class="kw"><label><input type="checkbox" id="kw-port" ${S.f.portT8 ? 'checked' : ''}>O Portador está na ${pc('T8')}</label></div>` : ''}
+    <div class="acts"><button class="btn pri" id="go">Aplicar</button></div>`;
+  o.bind = el => {
+    el.querySelectorAll('.step button').forEach(b => b.onclick = () => { hits = Math.max(0, Math.min(20, hits + +b.dataset.d)); el.querySelector('#hv').textContent = hits; });
+    el.querySelectorAll('#fp button').forEach(b => b.onclick = () => { idx = +b.dataset.i; el.querySelectorAll('#fp button').forEach(x => x.setAttribute('aria-pressed', x === b)); });
+    el.querySelectorAll('.kw input').forEach(c => c.onchange = () => { kw[c.id.slice(3)] = c.checked; if (c.id === 'kw-port') S.f.portT8 = c.checked; });
+    el.querySelector('#go').onclick = () => { armed = false; finish(); applyHits(g, idx, hits, kw); render(); };
+  };
+  return o;
+};
+const applyHits = (g, idx, hits, kw) => {
+  const d = EN[g.kind];
+  if (kw.sunder) g.sunder++;
+  const armor = armorOf(g), sorc = d.sorc || 0, out = [];
+  const targets = kw.cleave ? g.hp.map((_, i) => i) : [idx];
+  let downs = 0;
+  for (const i of targets) {
+    let rem = hits;
+    if (!kw.pierce) rem -= Math.min(armor, rem);
+    if (!kw.smite) rem -= Math.min(sorc, rem);
+    const before = g.hp[i];
+    let dmg = rem;
+    if (kw.lethal && !d.boss && dmg > 0 && dmg >= Math.ceil(before / 2)) dmg = before;
+    g.hp[i] = Math.max(0, before - dmg);
+    if (g.hp[i] === 0) downs++;
+    out.push(`Figura ${i + 1}: ${dmg} de dano (vida ${before} → ${g.hp[i]})${g.hp[i] === 0 ? ', derrotada' : ''}.`);
+  }
+  g.hp = g.hp.filter(x => x > 0);
+  if (kw.stun && g.hp.length) g.ex = true;
+  const notes = out.map(t => ({c:'', t}));
+  if (kw.sunder) notes.push({c:'', t:'Rachar: a armadura do grupo cai 1 de vez.'});
+  if (kw.stun && g.hp.length) notes.push({c:'', t:'Atordoar: o grupo não se ativa na próxima Fase da Sombra.'});
+  if (d.elite && g.hp.length && !kw.stun) notes.push({c:'warn', t:'Regra da aventura · contra-ataque do Capataz: quem atacou sofre 2 dano; negado por Força.'});
+  if (downs) notes.push({c:'', t: d.boss ? 'Morlíth cai.' : `Remova ${downs > 1 ? downs + ' figuras' : '1 figura'} do mapa. Você ou um herói próximo ganha 1 inspiração.`});
+  if (!g.hp.length) S.groups = S.groups.filter(x => x !== g);
+  show({kick:'Atacar', title:gname(g), notes, onOk:() => { if (d.boss && !g.hp.length) win('boss'); }});
+};
+const provoke = g => { snap(); show(Object.assign(attackOf(g, 'Provocar'), {onOk:() => {}})); show({kick:'Provocar', title:gname(g), notes:[{c:'', t:'Provocar não deixa o inimigo exausto.'}]}); };
+const adjust = g => { show({kick:'Ajuste manual', title:gname(g), dismiss:true, choices:[
+  ...g.hp.map((h, i) => ({label:`Figura ${i + 1}: tirar 1 de vida (${h})`, fn:() => { g.hp[i]--; g.hp = g.hp.filter(x => x > 0); if (!g.hp.length) S.groups = S.groups.filter(x => x !== g); }})),
+  {label:'Remover o grupo inteiro', fn:() => { S.groups = S.groups.filter(x => x !== g); }},
+  {label: g.ex ? 'Marcar como pronto' : 'Marcar como atordoado', fn:() => { g.ex = !g.ex; }}
+]}); };
+
+/* ============ HERÓIS ============ */
+const LS = {
+  dano:[
+    {f:'O corpo pede pra parar. Só a teimosia mantém você de pé.', n:'Força'},
+    {f:'Você aperta o ferimento e range os dentes.', n:'Força'},
+    {f:'Um passo de lado no último instante pode salvar sua vida.', n:'Agilidade'}],
+  medo:[
+    {f:'A escuridão aperta o peito. Lembre-se de por que veio.', n:'Espírito'},
+    {f:'O medo tem voz de aranha. Você se lembra de vozes melhores.', n:'Sabedoria'},
+    {f:'Às vezes, a saída é rir do próprio pavor.', n:'Astúcia'}]
+};
+const heroSheet = i => {
+  const hr = S.heroes[i];
+  show({kick:'Herói', title:hr.name, dismiss:true, choices: hr.out ? [{label:'Desfazer derrota', fn:() => { hr.out = false; if (S.heroes.every(x => !x.out)) S.f.doom = null; }}] : [
+    {label:'Resistência final', primary:true, fn:() => show({kick:'Resistência final', title:hr.name, notes:[{c:'', t:'Esta é uma resistência final de dano ou de medo?'}], choices:[
+      {label:'Dano', fn:() => lastStand(i, 'dano')}, {label:'Medo', fn:() => lastStand(i, 'medo')}]})},
+    {label:'Mover no mapa', fn:() => { sel = {t:'h', i}; }},
+    ...(S.f.portador != null && S.f.portador !== i ? [{label:'Receber o Fogo Pardo', fn:() => { S.f.portador = i; }}] : [])
+  ]});
+};
+const lastStand = (i, kind) => {
+  const hr = S.heroes[i];
+  hr.ls = (hr.ls || 0) + 1;
+  const v = pick(LS[kind]);
+  show({kick:`Resistência final · ${hr.ls}ª`, title:hr.name, story:[v.f],
+    test:T(hr.ls, v.n,
+      () => ({notes:[{c:'', t:`Descarte todas as cartas de ${kind} viradas para baixo, ganhe 1 inspiração e continue a aventura.`}]}),
+      () => {
+        hr.out = true;
+        if (!S.f.doom) S.f.doom = {r:S.round, sh:!!S.f.inSh};
+        const n = [{c:'warn', t:'Você foi derrotado! Remova sua miniatura do mapa.'}, {c:'warn', t:'No início da próxima Fase da Sombra, o grupo fracassa nesta aventura, a menos que o objetivo final seja cumprido antes.'}];
+        if (S.f.portador === i) n.push({c:'inst', t:'A lanterna fica no espaço dele. O primeiro herói que entrar ali a pega sem gastar ação (toque no herói e use "Receber o Fogo Pardo").'});
+        return {notes:n};
+      })});
+};
+
+/* ============ TELA (FOLHA) ============ */
+const scr = document.createElement('div'); scr.className = 'scr'; scr.hidden = true; document.body.appendChild(scr);
+const story = (paras) => paras && paras.length ? `<div class="story${tts ? ' has-say' : ''}">${tts ? `<button class="say" aria-label="Ler em voz alta" data-say="1">${IC.say}</button>` : ''}${paras.map(p => `<p>${esc(p)}</p>`).join('')}</div>` : '';
+const notesH = ns => (ns || []).map(n => `<p class="note ${n.c}">${esc(n.t)}</p>`).join('');
+function drawSheet() {
+  if (!cur) { scr.hidden = true; scr.innerHTML = ''; return; }
+  const o = cur;
+  if (o.apply && !o.applied) { o.applied = true; const extra = o.apply(); if (extra) o.notes = (o.notes || []).concat(extra); }
+  scr.hidden = false;
+  let body = '';
+  if (o.custom) body = o.html();
+  else {
+    body += story(o.story) + notesH(o.notes);
+    if (o.tilesNew) body += o.tilesNew.map(id => `<div class="test"><b>Peça ${TILES[id].peca}</b><small>${esc(TILES[id].desc)} · ${esc(TILES[id].box)}</small></div>`).join('');
+    if (o.test) {
+      const t = o.test, prog = t.cum ? S.f[t.cum] : 0;
+      body += `<div class="test"><b>Teste de ${esc(t.stat)}; ${t.need}</b><small>${t.cum ? `Teste cumulativo: ${prog} de ${t.need} sucessos até agora.` : `Precisa de ${t.need} sucesso${t.need > 1 ? 's' : ''}.`} Revele cartas igual ao atributo; inspiração converte destino em sucesso.</small>
+      ${t.cum ? `<div class="prog"><b style="width:${Math.min(100, 100 * prog / t.need)}%"></b></div>
+      <div class="lbl" style="margin-top:12px">Quantos sucessos?</div>
+      <div class="step"><button data-d="-1" aria-label="menos">−</button><output id="sv">0</output><button data-d="1" aria-label="mais">+</button></div>
+      <div class="acts"><button class="btn pri" id="tgo">Confirmar</button></div>`
+      : `<div class="acts two"><button class="btn pri" data-r="1">Passar</button><button class="btn" data-r="0">Falhar</button></div>`}</div>`;
+    }
+    if (o.pickHero) body += `<div class="lbl">${esc(o.pickHero.q)}</div><div class="pick">${S.heroes.map((h, i) => `<button data-h="${i}" aria-pressed="false">${esc(h.name)}</button>`).join('')}</div>`;
+    if (o.choices) body += `<div class="acts">${o.choices.map((c, i) => `<button class="btn ${c.primary ? 'pri' : ''}" data-c="${i}">${esc(c.label)}</button>`).join('')}</div>`;
+    else if (!o.test && !o.pickHero) body += `<div class="acts"><button class="btn pri" id="ok">${o.end ? 'Ver o mapa' : 'Continuar'}</button></div>`;
+  }
+  scr.innerHTML = `<div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(o.title || '')}">
+    ${o.dismiss ? `<button class="ib x" id="sx" aria-label="Fechar">${IC.close}</button>` : ''}
+    <div class="kick">${esc(o.kick || '')}</div><h2>${esc(o.title || '')}</h2>${body}</div>`;
+  const el = scr.firstElementChild;
+  const sx = el.querySelector('#sx'); if (sx) sx.onclick = () => { if (armed) U.pop(); armed = false; Q.length = 0; finish(); };
+  const sb = el.querySelector('[data-say]'); if (sb) sb.onclick = () => { tts.speak((o.story || []).join(' '), {language:'pt-BR'}).catch(() => {}); };
+  if (o.custom) { o.bind(el); return; }
+  const okb = el.querySelector('#ok');
+  if (okb) okb.onclick = () => { armed = false; run(() => { if (o.onOk) o.onOk(); if (o.after) o.after(); }); finish(); render(); };
+  el.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { armed = false; const c = o.choices[+b.dataset.c]; run(() => { c.fn(); if (o.after) o.after(); }); finish(); render(); });
+  el.querySelectorAll('[data-h]').forEach(b => b.onclick = () => { armed = false; run(() => o.pickHero.fn(+b.dataset.h)); finish(); render(); });
+  if (o.test) {
+    const t = o.test;
+    const resolve = res => { armed = false; run(() => { if (res) show(Object.assign({kick:o.kick, title: res.title || o.title}, res)); }); finish(); render(); };
+    el.querySelectorAll('[data-r]').forEach(b => b.onclick = () => resolve(b.dataset.r === '1' ? Object.assign({title:'Passou'}, t.ok()) : Object.assign({title:'Falhou'}, t.bad())));
+    const out = el.querySelector('#sv');
+    if (out) {
+      let v = 0;
+      el.querySelectorAll('.step button').forEach(b => b.onclick = () => { v = Math.max(0, Math.min(12, v + +b.dataset.d)); out.textContent = v; });
+      el.querySelector('#tgo').onclick = () => { S.f[t.cum] += v; resolve(t.after(S.f[t.cum] >= t.need)); };
+    }
+  }
+}
+
+/* ============ MAPA ============ */
+/* Peças como grupos de hexágonos (coordenadas axiais, pontudos em cima). Cada hexágono é um espaço. */
+const HR = 30, SQ3 = Math.sqrt(3);
+const SHAPES = {
+  T1:[[0,0],[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]],
+  T2:[[-2,-1],[-1,-1],[-1,-2],[-2,-2],[-3,-1],[-2,0]],
+  T3:[[3,-2],[4,-2],[4,-3],[3,-3],[2,-2],[2,-1],[3,-1],[5,-3]],
+  T4:[[1,-4],[2,-4],[2,-5],[1,-5],[0,-4],[0,-3],[1,-3]],
+  T5:[[-1,-5],[0,-5],[0,-6],[-1,-6],[-2,-5],[-2,-4],[-1,-4]],
+  T6:[[4,-5],[5,-5],[4,-6],[3,-5],[3,-4],[4,-4]],
+  T7:[[1,-6],[2,-6],[1,-7],[2,-7],[1,-8]],
+  T8:[[2,-10],[3,-10],[3,-11],[2,-11],[1,-10],[1,-9],[2,-9]]
+};
+const PARENT = {T2:'T1', T3:'T1', T4:'T2', T5:'T4', T6:'T4', T7:'T5', T8:'T7'};
+const TSTY = {
+  T1:{a:'#6a8645', b:'#3f5a2b', k:'forest'}, T2:{a:'#7d7d5c', b:'#4f5040', k:'dead'},
+  T3:{a:'#5f7f42', b:'#3a5529', k:'river'}, T4:{a:'#4e6b37', b:'#2b4220', k:'house'},
+  T5:{a:'#43573a', b:'#212d1c', k:'webs'}, T6:{a:'#8d7550', b:'#574631', k:'slope'},
+  T7:{a:'#5e564c', b:'#34302b', k:'cave'}, T8:{a:'#3d3c46', b:'#1d1c23', k:'nest'}
+};
+const HCOL = ['#d8b25a', '#6fa8d6', '#d6736f', '#8fd06f', '#b590e0'];
+const hxy = (q, r) => [HR * SQ3 * (q + r / 2), HR * 1.5 * r];
+const corners = (cx, cy, s) => Array.from({length:6}, (_, i) => { const a = Math.PI / 180 * (60 * i - 30); return [cx + s * Math.cos(a), cy + s * Math.sin(a)]; });
+const PT = ps => ps.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+const ctr = k => { const [t, i] = k.split(':'); const s = SHAPES[t] && SHAPES[t][+i]; return s ? hxy(s[0], s[1]) : [0, 0]; };
+const tileC = t => { const cs = SHAPES[t].map(([q, r]) => hxy(q, r)); return [cs.reduce((a, c) => a + c[0], 0) / cs.length, cs.reduce((a, c) => a + c[1], 0) / cs.length]; };
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const keysOf = t => SHAPES[t].map((_, i) => t + ':' + i);
+const tileOf = k => k.split(':')[0];
+const occupied = k => S.tok.some(o => o.k === k) || S.groups.some(g => g.at === k) || (S.hpos || []).some((h, i) => h === k && !S.heroes[i].out);
+const farFrom = (t, from, skip) => keysOf(t).filter(k => !(skip || []).includes(k)).sort((a, b) => dist(ctr(b), from) - dist(ctr(a), from))[0];
+const farParent = (t, skip) => farFrom(t, PARENT[t] ? tileC(PARENT[t]) : tileC(t), skip);
+const heroPts = () => (S.hpos || []).filter((k, i) => k && !S.heroes[i].out).map(ctr);
+const farHeroes = (t, emptyOnly) => {
+  const hs = heroPts(); let ks = keysOf(t);
+  if (emptyOnly) { const e = ks.filter(k => !occupied(k)); if (e.length) ks = e; }
+  if (!hs.length) return farParent(t);
+  const md = k => Math.min(...hs.map(h => dist(ctr(k), h)));
+  return ks.sort((a, b) => md(b) - md(a))[0];
+};
+const nbrs = k => {
+  const [t, i] = k.split(':'); const [q, r] = SHAPES[t][+i]; const out = [];
+  for (const tt in SHAPES) SHAPES[tt].forEach(([qq, rr], j) => { if ([[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]].some(([a, b]) => q + a === qq && r + b === rr)) out.push(tt + ':' + j); });
+  return out;
+};
+const tokK = ev => (S.tok.find(t => t.ev === ev) || {}).k;
+const farTileFromHeroes = () => {
+  const hs = heroPts(), ex = Object.keys(S.tiles).filter(id => S.tiles[id].x);
+  if (!hs.length) return S.last;
+  return ex.sort((a, b) => Math.min(...hs.map(h => dist(tileC(b), h))) - Math.min(...hs.map(h => dist(tileC(a), h))))[0] || S.last;
+};
+/* partidas salvas antes do mapa: dá posição a tudo que ainda não tem */
+const ensurePos = () => {
+  if (!S.hpos || S.hpos.length !== S.heroes.length) S.hpos = S.heroes.map(() => 'T1:0');
+  S.tok.forEach(t => { if (!t.k) t.k = farParent(t.tile, S.tok.filter(o => o.k).map(o => o.k)); });
+  S.groups.forEach(g => { if (!g.at) g.at = farHeroes(S.last || 'T1'); });
+  Object.entries(S.tiles).forEach(([id, t]) => { if (t.dark && !t.darkAll && !t.dk) t.dk = [farParent(id)]; });
+};
+
+/* ---------- desenho ---------- */
+const rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const tree = (x, y, s, c1, c2) => `<circle cx="${x.toFixed(1)}" cy="${(y + s * .35).toFixed(1)}" r="${(s * 1.05).toFixed(1)}" fill="#000" opacity=".28"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.toFixed(1)}" fill="${c1}"/><circle cx="${(x - s * .3).toFixed(1)}" cy="${(y - s * .3).toFixed(1)}" r="${(s * .5).toFixed(1)}" fill="${c2}" opacity=".75"/>`;
+const ring = (id, f) => SHAPES[id].map(([q, r], i) => { const [cx, cy] = hxy(q, r); let o = ''; for (let j = 0; j < 6; j++) o += f(cx, cy, i * 7 + j + id.charCodeAt(1) * 13, j); return o; }).join('');
+const curve = pts => 'M' + pts.map(p => p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' L');
+const decoOf = id => {
+  const at = (i) => hxy(...SHAPES[id][i]);
+  const edge = (cx, cy, s, j, f) => { const a = j / 6 * Math.PI * 2 + rnd(s) * .6; const d = HR * (.5 + rnd(s + 3) * .3); return f(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .9); };
+  switch (TSTY[id].k) {
+    case 'forest': {
+      const p = [at(6), at(0), at(3)]; p.unshift([p[0][0], p[0][1] + HR]); p.push([p[2][0] + 4, p[2][1] - HR]);
+      return `<path d="${curve(p)}" stroke="#7a5d38" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${curve(p)}" stroke="#a5865a" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity=".8"/>`
+        + ring(id, (cx, cy, s, j) => j % 2 && rnd(s) > .3 ? edge(cx, cy, s, j, (x, y) => tree(x, y, 5 + rnd(s + 1) * 3, '#2f4a22', '#6f9450')) : '');
+    }
+    case 'dead':
+      return ring(id, (cx, cy, s, j) => j % 2 ? edge(cx, cy, s, j, (x, y) => `<path d="M${x.toFixed(1)} ${(y + 6).toFixed(1)}v-12m0 5l-5-5m5 2l4-5" stroke="#bdb9a4" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".85"/>`) : (rnd(s) > .6 ? edge(cx, cy, s, j, (x, y) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="4.5" ry="3" fill="#a9a790" opacity=".8"/>`) : ''));
+    case 'river': {
+      const p = [at(5), at(0), at(2), at(7)]; p.unshift([p[0][0] - HR * .6, p[0][1] + HR]); p.push([p[p.length - 1][0] + HR, p[p.length - 1][1] - HR * .4]);
+      const [bx, by] = at(0);
+      return `<path d="${curve(p)}" stroke="#244d63" stroke-width="16" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${curve(p)}" stroke="#3f7f9c" stroke-width="9" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="${curve(p)}" stroke="#9fd0e0" stroke-width="1.2" fill="none" stroke-dasharray="6 9" opacity=".7"/>`
+        + `<g transform="translate(${bx.toFixed(1)} ${by.toFixed(1)}) rotate(-25)"><rect x="-6" y="-14" width="12" height="28" rx="2" fill="#8a6a42" stroke="#4d3a22" stroke-width="1.5"/><path d="M-6 -8h12M-6 -2h12M-6 4h12M-6 10h12" stroke="#4d3a22" stroke-width="1"/></g>`
+        + ring(id, (cx, cy, s, j) => j % 3 === 0 && rnd(s) > .35 ? edge(cx, cy, s, j, (x, y) => tree(x, y, 5 + rnd(s) * 2, '#2f4a22', '#6f9450')) : '');
+    }
+    case 'house': {
+      const [hx_, hy] = at(0);
+      return ring(id, (cx, cy, s, j) => rnd(s) > .25 && !(cx === hx_ && cy === hy) ? edge(cx, cy, s, j, (x, y) => tree(x, y, 6 + rnd(s) * 3, '#22361a', '#557a3d')) : '')
+        + `<g transform="translate(${hx_.toFixed(1)} ${hy.toFixed(1)})"><circle r="16" fill="#000" opacity=".3" cy="3"/><circle r="15" fill="#8b6a3c" stroke="#4d3a1e" stroke-width="2"/>${Array.from({length:10}, (_, i) => { const a = i / 10 * Math.PI * 2; return `<path d="M0 0L${(Math.cos(a) * 15).toFixed(1)} ${(Math.sin(a) * 15).toFixed(1)}" stroke="#6b5029" stroke-width="1.2"/>`; }).join('')}<circle r="4" fill="#5a4220"/><rect x="7" y="-12" width="5" height="7" fill="#5a5048"/></g>`;
+    }
+    case 'webs': {
+      const web = (x, y, r) => `<g stroke="#ece6d6" stroke-width=".8" fill="none" opacity=".6">${Array.from({length:8}, (_, i) => { const a = i / 8 * Math.PI * 2; return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}l${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}"/>`; }).join('')}${[.35, .62, .9].map(f => `<polygon points="${PT(Array.from({length:8}, (_, i) => { const a = i / 8 * Math.PI * 2; return [x + Math.cos(a) * r * f, y + Math.sin(a) * r * f]; }))}"/>`).join('')}</g>`;
+      return ring(id, (cx, cy, s, j) => rnd(s) > .35 ? edge(cx, cy, s, j, (x, y) => tree(x, y, 6 + rnd(s) * 3, '#18241a', '#3f5a36')) : '')
+        + [1, 3, 5].map(i => { const [x, y] = at(i); return web(x + 6, y - 4, HR * .78); }).join('')
+        + [2, 4, 6].map(i => { const [x, y] = at(i); return `<g transform="translate(${(x - 12).toFixed(1)} ${(y + 8).toFixed(1)})"><rect x="-3.5" y="-11" width="7" height="13" rx="3" fill="#9c9a90" stroke="#5c5a52"/><circle cy="-13" r="3.5" fill="#9c9a90" stroke="#5c5a52"/></g>`; }).join('');
+    }
+    case 'slope':
+      return ring(id, (cx, cy, s, j) => j < 2 ? `<path d="M${(cx - HR * .8).toFixed(1)} ${(cy - 8 + j * 14 + rnd(s) * 6).toFixed(1)}q${(HR * .8).toFixed(1)} -10 ${(HR * 1.6).toFixed(1)} 0" stroke="#4f3f2a" stroke-width="1.4" fill="none" opacity=".55"/>` : (rnd(s) > .55 ? edge(cx, cy, s, j, (x, y) => `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(4 + rnd(s) * 3).toFixed(1)}" ry="3.5" fill="#a89f8c" stroke="#5c5444"/>`) : ''));
+    case 'cave': {
+      const [x, y] = at(2);
+      return ring(id, (cx, cy, s, j) => rnd(s) > .5 ? edge(cx, cy, s, j, (a, b) => `<ellipse cx="${a.toFixed(1)}" cy="${b.toFixed(1)}" rx="${(4 + rnd(s) * 4).toFixed(1)}" ry="3.5" fill="#7b7468" stroke="#3a352f"/>`) : '')
+        + `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${(HR * .78).toFixed(1)}" ry="${(HR * .55).toFixed(1)}" fill="url(#hole)"/>`
+        + [0, 3].map(i => { const [a, b] = at(i); return `<path d="M${(a - 10).toFixed(1)} ${(b + 12).toFixed(1)}l9 -3m-6 6l7 -7" stroke="#e8e0cc" stroke-width="1.6" stroke-linecap="round" opacity=".75"/>`; }).join('');
+    }
+    case 'nest': {
+      const [x, y] = at(4), [x2, y2] = at(5);
+      return `<ellipse cx="${((x + x2) / 2).toFixed(1)}" cy="${((y + y2) / 2).toFixed(1)}" rx="${(HR * 1.05).toFixed(1)}" ry="${(HR * .6).toFixed(1)}" fill="#12202c" stroke="#2a4458" stroke-width="2" transform="rotate(-50 ${((x + x2) / 2).toFixed(1)} ${((y + y2) / 2).toFixed(1)})"/>`
+        + ring(id, (cx, cy, s, j) => rnd(s) > .55 ? edge(cx, cy, s, j, (a, b) => `<path d="M${(a - 4).toFixed(1)} ${(b + 4).toFixed(1)}l4 -11l4 11z" fill="#57555e" stroke="#2a2930"/>`) : '');
+    }
+  }
+  return '';
+};
+const ICO = {
+  goblin:'<path d="M12 4c3 0 5 2.4 5 5.4 0 1-.2 2-.6 2.8L22 9l-4.4 5.4C16.6 16.5 14.5 18 12 18s-4.6-1.5-5.6-3.6L2 9l5.6 3.2A6 6 0 0 1 7 9.4C7 6.4 9 4 12 4z"/><path d="M5 23c1-3 3.8-4.6 7-4.6s6 1.6 7 4.6z"/>',
+  hunter:'<circle cx="10" cy="8" r="4.4"/><path d="M3 23c.8-4.6 3.6-7 7-7s6.2 2.4 7 7z"/><path d="M18.5 2.5c3.2 4.2 3.2 14.8 0 19" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M18.5 2.5v19" stroke="currentColor" stroke-width=".9"/>',
+  taskmaster:'<path d="M12 3l2 3h2l1-4 2 5c0 3.6-3 6.5-7 6.5S5 10.6 5 7l2-5 1 4h2z"/><path d="M3 23c1-4.6 4.4-7.5 9-7.5s8 2.9 9 7.5z"/>',
+  warg:'<path d="M3 3l5 5h8l5-5v9l-2.5 3.5L12 22l-6.5-6.5L3 12z"/>',
+  spider:'<ellipse cx="12" cy="14" rx="4.2" ry="5.2"/><circle cx="12" cy="7.2" r="2.8"/><path d="M8.5 12 3 7M8.2 14H1.8M8.5 16 3 21M15.5 12 21 7M15.8 14h6.4M15.5 16l5.5 5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/>',
+  shadow:'<path d="M12 1.5c4.2 0 6.5 4 6.5 9.5v11.5l-3.2-2.2-3.3 2.2-3.3-2.2-3.2 2.2V11c0-5.5 2.3-9.5 6.5-9.5z"/>',
+  morlith:'<ellipse cx="12" cy="14.5" rx="5.2" ry="6"/><circle cx="12" cy="6.5" r="3.4"/><path d="M7.8 12 1.5 5.5M7.2 14.5H.5M7.8 17 1.5 23M16.2 12l6.3-6.5M16.8 14.5h6.7M16.2 17l6.3 6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>'
+};
+const SLOTS = n => n <= 1 ? [[0, 0]] : n === 2 ? [[-.42, 0], [.42, 0]] : n === 3 ? [[0, -.42], [-.4, .3], [.4, .3]] : n === 4 ? [[-.38, -.36], [.38, -.36], [-.38, .36], [.38, .36]] : Array.from({length:n}, (_, i) => { const a = i / n * Math.PI * 2 - Math.PI / 2; return [Math.cos(a) * .5, Math.sin(a) * .5]; });
+const icoAt = (svg, x, y, s, col) => svg.replace('<svg ', `<svg x="${(x - s / 2).toFixed(1)}" y="${(y - s / 2).toFixed(1)}" width="${s.toFixed(1)}" height="${s.toFixed(1)}" style="color:${col}" `);
+const TOKC = {search:['#efe1b4', '#3b2e14', 'Ficha de busca'], person:['#a6cb84', '#16260f', 'Ficha de pessoa'], threat:['#d24a2a', '#fff', 'Ficha de ameaça'], explore:['#f2efe6', '#1d2a22', 'Ficha de exploração']};
+let VB = null, sel = null, tileCount = 0;
+const mapSVG = () => {
+  const ids = Object.keys(S.tiles);
+  const defs = `<defs>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+    <filter id="sep"><feColorMatrix type="matrix" values=".33 .62 .14 0 0  .29 .55 .12 0 0  .21 .42 .09 0 0  0 0 0 1 0"/></filter>
+    <radialGradient id="hole"><stop offset="0" stop-color="#000"/><stop offset=".7" stop-color="#0b0907"/><stop offset="1" stop-color="#3a3029"/></radialGradient>
+    <radialGradient id="dkg"><stop offset="0" stop-color="#05030a" stop-opacity=".92"/><stop offset=".8" stop-color="#140c24" stop-opacity=".72"/><stop offset="1" stop-color="#2b2440" stop-opacity=".45"/></radialGradient>
+    ${ids.map(id => { const [cx, cy] = tileC(id); return `<radialGradient id="g${id}" gradientUnits="userSpaceOnUse" cx="${(cx - HR * .6).toFixed(1)}" cy="${(cy - HR * .8).toFixed(1)}" r="${(HR * 3.2).toFixed(1)}"><stop offset="0" stop-color="${TSTY[id].a}"/><stop offset="1" stop-color="${TSTY[id].b}"/></radialGradient><clipPath id="c${id}">${SHAPES[id].map(([q, r]) => `<polygon points="${PT(corners(...hxy(q, r), HR))}"/>`).join('')}</clipPath>`; }).join('')}
+  </defs>`;
+  const polys = (id, s, attrs) => SHAPES[id].map(([q, r]) => `<polygon points="${PT(corners(...hxy(q, r), s))}" ${attrs}/>`).join('');
+  let shadows = '', tiles = '', over = '', labels = '';
+  for (const id of ids) {
+    const st = S.tiles[id], D = TILES[id];
+    shadows += `<g transform="translate(5 8)" filter="url(#sh)" opacity=".7">${polys(id, HR + 3, 'fill="#000"')}</g>`;
+    tiles += `<g class="tl${st.x ? '' : ' unx'}${st.isNew ? ' fresh' : ''}" ${st.x ? '' : 'filter="url(#sep)"'}>
+      ${polys(id, HR + 3, `fill="${st.x ? '#2a2016' : '#3a3226'}"`)}
+      ${polys(id, HR + .4, `fill="url(#g${id})"`)}
+      <g clip-path="url(#c${id})">${decoOf(id)}</g>
+      ${polys(id, HR - .6, 'fill="none" stroke="#000" stroke-opacity=".28" stroke-width="1.2"')}
+      ${st.x ? '' : polys(id, HR + .4, 'fill="#1b1610" fill-opacity=".38"')}
+    </g>`;
+    const top = SHAPES[id].map(([q, r]) => hxy(q, r)).sort((a, b) => a[1] - b[1])[0];
+    const txt = st.x ? `${D.peca} · ${D.name}` : D.peca;
+    const w = txt.length * 5.6 + 12;
+    labels += `<g class="plate" transform="translate(${top[0].toFixed(1)} ${(top[1] - HR * .62).toFixed(1)})"><rect x="${(-w / 2).toFixed(1)}" y="-8" width="${w.toFixed(1)}" height="15" rx="4" fill="#0d110e" fill-opacity=".72"/><text text-anchor="middle" y="3.4">${esc(txt)}</text></g>`;
+    // escuridão
+    const dks = st.darkAll ? keysOf(id) : (st.dark ? (st.dk || []) : []);
+    dks.forEach(k => { const [x, y] = ctr(k); over += `<g pointer-events="none"><polygon points="${PT(corners(x, y, HR - 1))}" fill="url(#dkg)"/>${icoAt(IC.dark, x + HR * .52, y - HR * .5, 11, '#cfc6ff')}</g>`; });
+  }
+  // itens por espaço: fichas, inimigos, heróis
+  const items = {};
+  const put = (k, it) => { (items[k] = items[k] || []).push(it); };
+  S.tok.forEach(t => put(t.k, {kind:'tok', t}));
+  ids.filter(id => !S.tiles[id].x).forEach(id => put(id + ':0', {kind:'ex', id}));
+  S.groups.forEach(g => put(g.at, {kind:'g', g}));
+  (S.hpos || []).forEach((k, i) => { if (!S.heroes[i].out) put(k, {kind:'h', i}); });
+  let figs = '';
+  for (const k in items) {
+    const [cx, cy] = ctr(k), list = items[k], sl = SLOTS(list.length);
+    const r = list.length === 1 ? HR * .5 : list.length <= 4 ? HR * .36 : HR * .28;
+    list.forEach((it, n) => {
+      const x = cx + sl[n][0] * HR, y = cy + sl[n][1] * HR;
+      if (it.kind === 'tok' || it.kind === 'ex') {
+        const type = it.kind === 'ex' ? 'explore' : it.t.type, [bg, fg, nm] = TOKC[type];
+        const da = it.kind === 'ex' ? `data-ex="${it.id}"` : `data-tk="${it.t.ev}"`;
+        const lock = it.kind === 'tok' && it.t.ev === 'casa' && S.obj < 3;
+        figs += `<g class="it tk${it.kind === 'tok' && it.t.isNew ? ' fresh' : ''}" ${da} role="button" tabindex="0" aria-label="${esc(it.kind === 'ex' ? 'Explorar a peça ' + TILES[it.id].peca : nm + ': ' + it.t.label)}">
+          <circle cx="${x.toFixed(1)}" cy="${(y + 2.5).toFixed(1)}" r="${(r + 1.5).toFixed(1)}" fill="#000" opacity=".45"/>
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${bg}" stroke="#20180f" stroke-width="1.6" ${lock ? 'opacity=".75"' : ''}/>
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r - 3).toFixed(1)}" fill="none" stroke="${fg}" stroke-opacity=".3"/>
+          ${icoAt(IC[type], x, y, r * 1.15, fg)}</g>`;
+      } else if (it.kind === 'g') {
+        const g = it.g, d = EN[g.kind], big = d.boss ? 1.25 : 1, rr = r * big, selD = sel && sel.t === 'g' && sel.id === g.id;
+        figs += `<g class="it fg${g.isNew ? ' fresh' : ''}${selD ? ' sel' : ''}" data-gf="${g.id}" role="button" tabindex="0" aria-label="${esc(gname(g) + ', ' + g.hp.length + ' figura' + (g.hp.length > 1 ? 's' : ''))}">
+          <circle cx="${x.toFixed(1)}" cy="${(y + 3).toFixed(1)}" r="${(rr + 2).toFixed(1)}" fill="#000" opacity=".5"/>
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rr.toFixed(1)}" fill="${d.boss ? '#3a1d4f' : '#5a1a14'}" stroke="${d.boss || d.elite ? '#d8b25a' : '#e9b8a6'}" stroke-width="${selD ? 3 : 1.8}"/>
+          <svg x="${(x - rr * .62).toFixed(1)}" y="${(y - rr * .62).toFixed(1)}" width="${(rr * 1.24).toFixed(1)}" height="${(rr * 1.24).toFixed(1)}" viewBox="0 0 24 24" fill="#f4e6d6" style="color:#f4e6d6">${ICO[g.kind]}</svg>
+          ${g.hp.length > 1 ? `<circle cx="${(x + rr * .78).toFixed(1)}" cy="${(y - rr * .78).toFixed(1)}" r="7" fill="#f4e6d6" stroke="#5a1a14"/><text class="cnt" x="${(x + rr * .78).toFixed(1)}" y="${(y - rr * .78 + 3.4).toFixed(1)}" text-anchor="middle">${g.hp.length}</text>` : ''}
+          ${g.tag && (S.groups.filter(o => o.kind === g.kind).length > 1 || g.tag !== 'A') ? `<text class="gtag" x="${(x - rr * .8).toFixed(1)}" y="${(y + rr * .95).toFixed(1)}" text-anchor="middle">${g.tag}</text>` : ''}
+          ${g.ex ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(rr + 3).toFixed(1)}" fill="none" stroke="#d8b25a" stroke-dasharray="3 3"/>` : ''}</g>`;
+      } else {
+        const i = it.i, h = S.heroes[i], selD = sel && sel.t === 'h' && sel.i === i, inl = ini(h.name);
+        figs += `<g class="it hf${selD ? ' sel' : ''}" data-hf="${i}" role="button" tabindex="0" aria-label="${esc(h.name)}">
+          <circle cx="${x.toFixed(1)}" cy="${(y + 3).toFixed(1)}" r="${(r + 2).toFixed(1)}" fill="#000" opacity=".5"/>
+          ${S.f.portador === i ? `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(r + 5).toFixed(1)}" fill="#ffb24a" opacity=".35"/>` : ''}
+          <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="${HCOL[i % 5]}" stroke="${selD ? '#fff' : '#1a140c'}" stroke-width="${selD ? 3 : 1.8}"/>
+          <text class="ini" x="${x.toFixed(1)}" y="${(y + r * .34).toFixed(1)}" text-anchor="middle" style="font-size:${(r * .95).toFixed(1)}px">${esc(inl)}</text></g>`;
+      }
+    });
+  }
+  const hits = ids.map(id => keysOf(id).map(k => `<polygon class="hx${sel ? ' on' : ''}" data-k="${k}" points="${PT(corners(...ctr(k), HR))}"/>`).join('')).join('');
+  return defs + shadows + tiles + `<g class="hits">${hits}</g>` + over + labels + figs;
+};
+const fitMap = () => {
+  const ids = Object.keys(S.tiles); if (!ids.length) return;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  ids.forEach(id => SHAPES[id].forEach(([q, r]) => { const [x, y] = hxy(q, r); x0 = Math.min(x0, x - HR); x1 = Math.max(x1, x + HR); y0 = Math.min(y0, y - HR); y1 = Math.max(y1, y + HR); }));
+  y0 -= HR * .5;
+  /* deixa livres as faixas cobertas pelos retratos, pelo zoom e pela barra de dicas */
+  const sv = $('#map'), W = sv ? sv.clientWidth : 0, H = sv ? sv.clientHeight : 0;
+  if (!W || !H) { const m = HR * .7; VB = {x:x0 - m, y:y0 - m, w:x1 - x0 + 2 * m, h:y1 - y0 + 2 * m}; return; }
+  const pp = $('#party'), mb = $('#mbar'), narrow = W < 600;
+  const L = narrow ? 14 : (pp ? pp.offsetWidth : 0) + 16, Rt = narrow ? 14 : 62, T = 10, B = (mb && !mb.hidden ? mb.offsetHeight + 16 : narrow ? 56 : 12);
+  const k = Math.min((W - L - Rt) / (x1 - x0), (H - T - B) / (y1 - y0), 2.2);
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, mx = L + (W - L - Rt) / 2, my = T + (H - T - B) / 2;
+  VB = {x:cx - mx / k, y:cy - my / k, w:W / k, h:H / k};
+};
+const applyVB = () => { const sv = $('#map'); if (sv && VB) sv.setAttribute('viewBox', `${VB.x.toFixed(1)} ${VB.y.toFixed(1)} ${VB.w.toFixed(1)} ${VB.h.toFixed(1)}`); };
+const zoomAt = (f, px, py) => {
+  const sv = $('#map'); if (!sv || !VB) return;
+  const b = sv.getBoundingClientRect(), k = Math.min(b.width / VB.w, b.height / VB.h);
+  const ox = (b.width - VB.w * k) / 2, oy = (b.height - VB.h * k) / 2;
+  const ux = VB.x + ((px ?? b.width / 2) - ox) / k, uy = VB.y + ((py ?? b.height / 2) - oy) / k;
+  const nw = Math.max(160, Math.min(2600, VB.w / f)), nf = VB.w / nw, nh = VB.h / nf;
+  VB = {x:ux - (ux - VB.x) / nf, y:uy - (uy - VB.y) / nf, w:nw, h:nh};
+  applyVB();
+};
+const panBy = (dx, dy) => { const sv = $('#map'); const b = sv.getBoundingClientRect(), k = Math.min(b.width / VB.w, b.height / VB.h); VB.x -= dx / k; VB.y -= dy / k; applyVB(); };
+/* toque no mapa: figura escolhida se move; ficha abre a interação; peça inexplorada pede para explorar */
+const tapMap = el => {
+  if (!el || S.end) return;
+  const k = el.dataset.k || (el.closest('[data-k]') || {}).dataset?.k;
+  if (el.dataset.hf != null) { const i = +el.dataset.hf; sel = sel && sel.t === 'h' && sel.i === i ? null : {t:'h', i}; return render(); }
+  if (el.dataset.gf != null) { const id = +el.dataset.gf; sel = sel && sel.t === 'g' && sel.id === id ? null : {t:'g', id}; return render(); }
+  if (sel) {
+    const dest = k || (el.dataset.tk ? tokK(el.dataset.tk) : el.dataset.ex ? el.dataset.ex + ':0' : null);
+    if (dest) return moveSel(dest);
+  }
+  if (el.dataset.tk) return tapTok(el.dataset.tk);
+  if (el.dataset.ex) return askExplore(el.dataset.ex);
+  if (k && !S.tiles[tileOf(k)].x) return askExplore(tileOf(k));
+};
+const moveSel = k => {
+  snap();
+  const s = sel; sel = null;
+  if (s.t === 'h') {
+    S.hpos[s.i] = k;
+    const t = tileOf(k);
+    render();
+    if (!S.tiles[t].x) askExplore(t, true);
+    return;
+  }
+  const g = S.groups.find(x => x.id === s.id); if (g) g.at = k;
+  render();
+};
+const tapTok = ev => {
+  if (S.end) return; snap(); armed = true;
+  const p = PRE[ev], tk = S.tok.find(t => t.ev === ev);
+  show({kick:`${TOKC[tk.type][2]} · ${pc(tk.tile)}`, title:tk.label, story:[p.t], dismiss:true, choices:[
+    {label:p.a, primary:true, fn:() => show(EVENTS[ev]())},
+    {label:'Cancelar', fn:() => { U.pop(); }}]});
+};
+const askExplore = (id, moved) => {
+  if (S.end || S.tiles[id].x) return; if (!moved) snap(); armed = !moved;
+  show({kick:`Peça ${TILES[id].peca}`, title:'Explorar?', notes:[{c:'', t:'Um herói entrou nesta peça inexplorada e precisa explorá-la.'}], dismiss:true, choices:[
+    {label:'Explorar', primary:true, fn:() => { S.tiles[id].x = true; S.last = id; const o = EVENTS['explore_' + id](); logIt(o.title, o.story); show(o); }},
+    {label:'Cancelar', fn:() => { if (!moved) U.pop(); }}]});
+};
+const enemySheet = g => show({kick:'Inimigo', title:gname(g), dismiss:true, notes:[{c:'', t:`${EN[g.kind].fig ? EN[g.kind].fig + ' · ' : ''}${EN[g.kind].sorc ? 'Feitiçaria ' + EN[g.kind].sorc : 'Armadura ' + armorOf(g)} · vida ${g.hp.join(', ')}${g.ex ? ' · atordoado' : ''}`}], choices:[
+  {label:'Atacar', primary:true, fn:() => { snap(); armed = true; show(attackSheet(g)); }},
+  {label:'Provocar', fn:() => provoke(g)},
+  {label:'Mover no mapa', fn:() => { sel = {t:'g', id:g.id}; }},
+  {label:'Ajustar', fn:() => { snap(); armed = true; adjust(g); }}]});
+let mapBound = false;
+const bindMap = () => {
+  const mw = $('#mapwrap'), sv = $('#map');
+  const P = new Map(); let st = null, moved = false, pinch = null;
+  sv.addEventListener('pointerdown', e => {
+    P.set(e.pointerId, [e.clientX, e.clientY]);
+    if (P.size === 1) { st = {x:e.clientX, y:e.clientY, t:e.target}; moved = false; }
+    if (P.size === 2) { const [a, b] = [...P.values()]; pinch = {d:dist(a, b)}; moved = true; }
+  });
+  sv.addEventListener('pointermove', e => {
+    if (!P.has(e.pointerId)) return;
+    const prev = P.get(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]);
+    if (P.size === 2 && pinch) {
+      const [a, b] = [...P.values()], d = dist(a, b), r = sv.getBoundingClientRect();
+      zoomAt(d / pinch.d, (a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top); pinch.d = d; return;
+    }
+    if (st && !moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) > 7) moved = true;
+    if (moved && P.size === 1) panBy(e.clientX - prev[0], e.clientY - prev[1]);
+  });
+  const up = e => {
+    if (!P.has(e.pointerId)) return;
+    P.delete(e.pointerId);
+    if (P.size < 2) pinch = null;
+    if (!P.size) { if (st && !moved && e.type === 'pointerup') { const el = st.t.closest ? st.t.closest('[data-hf],[data-gf],[data-tk],[data-ex],[data-k]') : null; if (el) tapMap(el); else if (sel) { sel = null; render(); } } st = null; }
+  };
+  sv.addEventListener('pointerup', up); sv.addEventListener('pointercancel', up); sv.addEventListener('pointerleave', up);
+  sv.addEventListener('wheel', e => { e.preventDefault(); const r = sv.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top); }, {passive:false});
+  sv.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest) { const el = e.target.closest('[data-hf],[data-gf],[data-tk],[data-ex]'); if (el) { e.preventDefault(); tapMap(el); } } });
+  $('#zin').onclick = () => zoomAt(1.3); $('#zout').onclick = () => zoomAt(1 / 1.3); $('#zfit').onclick = () => { fitMap(); applyVB(); };
+};
+
+/* iniciais dos heróis, diferentes entre si (Aragorn e Arwen viram Aa e Aw) */
+const ini = n => {
+  const clean = x => x.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  const me = clean(n), others = S && S.heroes ? S.heroes.map(h => clean(h.name)).filter(x => x !== me) : [];
+  if (!me) return '?';
+  if (!others.some(o => o[0] && o[0].toLowerCase() === me[0].toLowerCase())) return me[0].toUpperCase();
+  for (let j = 1; j < me.length; j++) if (!others.some(o => o[0] && o[0].toLowerCase() === me[0].toLowerCase() && (o[j] || '').toLowerCase() === me[j].toLowerCase())) return me[0].toUpperCase() + me[j].toLowerCase();
+  return me.slice(0, 2);
+};
+
+/* ============ RENDER ============ */
+const $ = s => document.querySelector(s);
+function render() {
+  save();
+  if (S.phase === 'setup' || !S.h || quit) return startScreen();
+  onStart = false;
+  ensurePos();
+  if (sel && sel.t === 'g' && !S.groups.some(g => g.id === sel.id)) sel = null;
+  if (sel && sel.t === 'h' && S.heroes[sel.i] && S.heroes[sel.i].out) sel = null;
+  const max = BAR(S.h), pct = Math.min(100, 100 * S.threat / max);
+  $('#top').hidden = false;
+  $('#top').innerHTML = `<div class="toprow"><div><div class="round">Rodada ${S.round}</div><div class="phase">${S.end ? (S.end.win ? 'Vitória' : 'Derrota') : S.phase === 'shadow' ? 'Fase da Sombra' : 'Fase de Ação'}</div></div><div class="sp"></div>
+    <button class="ib" id="bu" aria-label="Desfazer" ${U.length ? '' : 'disabled'}>${IC.undo}</button><button class="ib" id="bm" aria-label="Menu">${IC.menu}</button></div>
+    <div class="bar" role="meter" aria-label="Ameaça" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${S.threat}"><div class="fill" style="width:${pct}%"></div><span class="bl">Ameaça</span>
+    ${THR.map(t => `<button class="tick${S.fired.includes(t.p) ? ' fired' : ''}" style="left:${t.p}%" data-th="${t.p}" aria-label="Evento de ameaça em ${Math.ceil(max * t.p / 100)}"></button>`).join('')}<span class="bnum">${S.threat} / ${max}</span></div>`;
+  const ob = $('#obj'); ob.hidden = false;
+  ob.innerHTML = `<span class="num">${S.obj}</span><span><b>${OBJ[S.obj].t}</b><span>${OBJ[S.obj].r}</span></span>`;
+  $('#tabs').hidden = true; $('#bot').hidden = false;
+  const main = $('#main');
+  if (!$('#mapwrap')) {
+    main.className = 'main gm';
+    main.innerHTML = `<div class="game"><div id="mapwrap"><svg id="map" role="group" aria-label="Mapa da aventura" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="party" id="party"></div>
+      <div class="zoom"><button class="ib" id="zin" aria-label="Aproximar">+</button><button class="ib" id="zout" aria-label="Afastar">−</button><button class="ib" id="zfit" aria-label="Ver o mapa inteiro">⤢</button></div>
+      <div class="mbar" id="mbar" hidden></div></div>
+      <aside class="side" id="side" aria-label="Inimigos"></aside></div>`;
+    bindMap(); VB = null;
+  }
+  $('#party').innerHTML = S.heroes.map((h, i) => `<button class="pp${h.out ? ' off' : ''}${sel && sel.t === 'h' && sel.i === i ? ' sel' : ''}" data-hero="${i}" style="--c:${HCOL[i % 5]}" aria-label="${esc(h.name)}${h.out ? ', derrotado' : ''}"><b>${esc(ini(h.name))}</b><span>${esc(h.name)}</span>${S.f.portador === i ? `<i class="lp">${IC.lamp}</i>` : ''}</button>`).join('');
+  $('#side').innerHTML = S.groups.length ? S.groups.map(g => {
+    const d = EN[g.kind];
+    return `<button class="ec${d.boss ? ' boss' : ''}${sel && sel.t === 'g' && sel.id === g.id ? ' sel' : ''}" data-eg="${g.id}"><span class="ei"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${ICO[g.kind]}</svg></span><span class="en"><b>${esc(gname(g))}</b><small>${d.sorc ? 'Feitiçaria ' + d.sorc : 'Armadura ' + armorOf(g)}${g.ex ? ' · atordoado' : ''}</small><span class="hps">${g.hp.map(h => `<i style="--p:${Math.round(100 * h / g.max)}%" title="${h}/${g.max}"></i>`).join('')}</span></span></button>`;
+  }).join('') : '<p class="empty">Não há inimigos no mapa.</p>';
+  const mb = $('#mbar');
+  if (sel && !S.end) {
+    const who = sel.t === 'h' ? S.heroes[sel.i].name : gname(S.groups.find(g => g.id === sel.id));
+    mb.innerHTML = `<span>Toque num espaço para mover <b>${esc(who)}</b>.</span>${sel.t === 'h' ? '<button class="btn" data-mb="hero">Herói</button>' : '<button class="btn" data-mb="atk">Atacar</button><button class="btn" data-mb="more">Mais</button>'}<button class="btn gh" data-mb="x">Cancelar</button>`;
+    mb.hidden = false;
+  } else if (!S.f.hint && !S.end) {
+    mb.innerHTML = '<span>Toque numa ficha para interagir. Toque num herói ou inimigo e depois num espaço para movê-lo. Arraste para mover o mapa.</span><button class="btn gh" data-mb="hint" aria-label="Fechar dica">Ok</button>';
+    mb.hidden = false;
+  } else mb.hidden = true;
+  $('#bot').innerHTML = S.end ? `<button class="btn pri" id="bn">Nova partida</button><button class="btn" id="bl">Crônica</button>` : `<button class="btn pri" id="bs">Encerrar Rodada</button>`;
+  const n = Object.keys(S.tiles).length;
+  if (!VB || n !== tileCount) { tileCount = n; fitMap(); }
+  $('#map').innerHTML = mapSVG(); applyVB();
+  bind();
+}
+function bind() {
+  $('#bu').onclick = undo;
+  $('#bm').onclick = menu;
+  document.querySelectorAll('[data-th]').forEach(b => b.onclick = () => { const t = THR.find(x => x.p === +b.dataset.th); show({kick:'Evento de ameaça', title:S.fired.includes(t.p) ? t.t : `Ameaça ${Math.ceil(BAR(S.h) * t.p / 100)}`, notes:[{c:'', t:S.fired.includes(t.p) ? 'Já aconteceu.' : `Acontece quando a ameaça chegar a ${Math.ceil(BAR(S.h) * t.p / 100)}.`}], dismiss:true}); });
+  $('#obj').onclick = () => show({kick:`Objetivo ${S.obj}`, title:OBJ[S.obj].t, notes:[{c:'', t:OBJ[S.obj].r}], dismiss:true});
+  document.querySelectorAll('[data-hero]').forEach(b => b.onclick = () => { snap(); armed = true; heroSheet(+b.dataset.hero); });
+  document.querySelectorAll('[data-eg]').forEach(b => b.onclick = () => { if (S.end) return; const g = S.groups.find(x => x.id === +b.dataset.eg); if (g) enemySheet(g); });
+  document.querySelectorAll('[data-mb]').forEach(b => b.onclick = () => {
+    const a = b.dataset.mb, s0 = sel;
+    if (a === 'hint') { S.f.hint = true; return render(); }
+    sel = null;
+    if (a === 'hero') { snap(); armed = true; heroSheet(s0.i); }
+    if (a === 'atk' || a === 'more') { const g = S.groups.find(x => x.id === s0.id); if (g) { if (a === 'atk') { snap(); armed = true; show(attackSheet(g)); } else enemySheet(g); } }
+    render();
+  });
+  const bs = $('#bs'); if (bs) bs.onclick = askEndRound;
+  const bn = $('#bn'); if (bn) bn.onclick = newGameAsk;
+  const bl = $('#bl'); if (bl) bl.onclick = journal;
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+
+const journal = () => show({kick:'Crônica', title:'O que aconteceu', dismiss:true, custom:true, html:() => `<div class="log">${S.log.map(e => `<h3>Rodada ${e.r} · ${esc(e.t)}</h3>${e.p.map(p => `<p>${esc(p)}</p>`).join('')}`).join('') || '<p>Nada ainda.</p>'}</div>`, bind:() => {}});
+const rules = () => show({kick:'Regras', title:'Lembretes de regra', dismiss:true, notes:[
+  {c:'', t:'Fase de Ação: cada herói faz 2 ações entre Viajar (até 2 espaços), Atacar e Interagir com uma ficha no próprio espaço.'},
+  {c:'', t:'Entrar numa peça inexplorada obriga a explorar: toque em Explorar. Quem explora ganha 1 inspiração.'},
+  {c:'', t:'Sair do espaço de um inimigo, ou interagir com ele no mesmo espaço, provoca o inimigo: toque em Provocar.'},
+  {c:'', t:'Golpes vão primeiro na armadura (ou na feitiçaria), depois na vida. Perfurar ignora armadura, Castigar ignora feitiçaria, Rachar tira 1 de armadura de vez, Letal derrota se o ataque tirar metade da vida atual, Atordoar impede a próxima ativação e Fender acerta cada figura do grupo.'},
+  {c:'', t:'Grupos: cada figura além da primeira soma +1 de dano ao ataque. O app já calcula.'},
+  {c:'', t:'Resistência final: o teste fica 1 mais difícil a cada vez que o mesmo herói faz uma.'}]});
+const menu = () => show({kick:'Menu', title:ADV, dismiss:true, choices:[
+  {label:'Salvar e sair', primary:true, fn:() => { save(); cloudFlush(); quit = true; }},
+  {label:'Crônica', fn:journal}, {label:'Lembretes de regra', fn:rules}, {label:'Nova partida', fn:newGameAsk}]});
+const newGameAsk = () => show({kick:'Nova partida', title:'Recomeçar a aventura?', notes:[{c:'warn', t:'A partida salva será apagada deste aparelho e da sua conta.'}], dismiss:true, choices:[
+  {label:'Apagar e recomeçar', fn:() => { S = {phase:'setup', at:Date.now()}; U = []; CL.remote = null; try { localStorage.removeItem(KEY); } catch(e) {} }},
+  {label:'Voltar', primary:true, fn:() => {}}]});
+
+/* ============ ABERTURA ============ */
+const SCENE = `<svg viewBox="0 0 800 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs><radialGradient id="mo" cx="70%" cy="26%" r="40%"><stop offset="0" stop-color="#3b4a39"/><stop offset="1" stop-color="#0d1410"/></radialGradient>
+<radialGradient id="lg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#e8a24a" stop-opacity=".9"/><stop offset=".4" stop-color="#b4602a" stop-opacity=".35"/><stop offset="1" stop-color="#b4602a" stop-opacity="0"/></radialGradient></defs>
+<rect width="800" height="420" fill="url(#mo)"/><circle cx="560" cy="110" r="46" fill="#dfe6c8" opacity=".85"/>
+<g fill="#16211a">${[40,120,210,300,690,760].map((x, i) => `<rect x="${x}" y="0" width="${26 + i % 3 * 10}" height="420"/>`).join('')}</g>
+<g fill="#0a0f0c">${[0,80,170,640,730].map((x, i) => `<rect x="${x}" y="0" width="${44 + i % 2 * 16}" height="420"/>`).join('')}<path d="M0 360 Q200 320 400 350 T800 340 V420 H0z"/></g>
+<g stroke="#dfe6c8" stroke-opacity=".55" fill="none" stroke-width="1.4" transform="translate(470 150)">${Array.from({length:12}, (_, i) => { const a = i * Math.PI / 6; return `<path d="M0 0 L${(Math.cos(a) * 190).toFixed(1)} ${(Math.sin(a) * 150).toFixed(1)}"/>`; }).join('')}${[30,58,88,120,152].map(r => `<polygon points="${Array.from({length:12}, (_, i) => { const a = i * Math.PI / 6; return (Math.cos(a) * r * 1.2).toFixed(1) + ',' + (Math.sin(a) * r * .95).toFixed(1); }).join(' ')}"/>`).join('')}</g>
+<g transform="translate(470 150)"><path d="M0 -150 V-6" stroke="#dfe6c8" stroke-opacity=".6"/><ellipse cx="0" cy="8" rx="16" ry="20" fill="#0a0f0c"/><circle cx="0" cy="-14" r="9" fill="#0a0f0c"/>${[-1,1].map(s => [0,1,2,3].map(k => `<path d="M${s * 8} ${2 + k * 6} q${s * 22} ${-14 + k * 6} ${s * 34} ${8 + k * 8}" stroke="#0a0f0c" stroke-width="3.5" fill="none"/>`).join('')).join('')}</g>
+<circle cx="150" cy="330" r="90" fill="url(#lg)"/><path d="M142 318h16l3 26h-22z" fill="#c9a24a"/><path d="M150 324c4 4 4 9 0 13-4-4-4-9 0-13z" fill="#ffd27a"/></svg>`;
+const HEROES = [
+  {box:'Caixa básica', list:['Aragorn','Beravor','Bilbo','Elena','Gimli','Legolas']},
+  {box:'Caminhos Obscuros', list:['Eleanor','Dís','Balin','Arwen','Gandalf']},
+  {box:'Propagação da Guerra', list:['Beorn','Fréahild','Rénëríen','Boromir','Calaminth Tûk','Dwalin']}
+];
+const PICK_KEY = 'jime-rhosgobel-herois';
+function startScreen() {
+  $('#main').className = 'main';
+  $('#top').innerHTML = ''; $('#top').hidden = true; $('#obj').hidden = true; $('#tabs').hidden = true; $('#bot').hidden = true;
+  onStart = true;
+  const saved = best();
+  const ongoing = live(saved);
+  let chosen = [];
+  try { chosen = (JSON.parse(localStorage.getItem(PICK_KEY) || '[]') || []).filter(n => HEROES.some(g => g.list.includes(n))).slice(0, 5); } catch(e) { chosen = []; }
+  const draw = () => {
+    $('#main').innerHTML = `<div class="start"><div class="scene">${SCENE}<div class="ttl"><h1>Teias sobre Rhosgobel</h1><p>Aventura única para Jornadas na Terra-média</p></div></div>
+    <div class="setup">
+      ${ongoing ? `<div><button class="btn pri" id="cont" style="width:100%;min-height:56px;font-size:18px">Continuar partida · rodada ${saved.round}</button>
+      <p class="hint" style="margin-top:8px">${esc(saved.heroes.map(h => h.name).join(', '))} · objetivo ${saved.obj} · salva ${when(saved.at)}</p></div>` : ''}
+      <p class="hint">${CL.ready ? 'A partida salva sozinha na sua conta Claude. Dá pra fechar e continuar depois, inclusive em outro aparelho.' : 'A partida salva sozinha neste aparelho. Dá pra fechar e continuar depois.'}</p>
+      <div><div class="lbl">Selecionar heróis <span class="cnt" id="hcnt"></span></div>
+      <p class="hint">Escolha de 2 a 5 heróis, na ordem que quiser. Jogando sozinho? Controle 2.</p>
+      ${HEROES.map(g => `<div class="hbox">${g.box}</div><div class="hpick">${g.list.map(n => `<button data-hp="${esc(n)}" aria-pressed="false"><b></b>${esc(n)}</button>`).join('')}</div>`).join('')}</div>
+      <button class="btn pri" id="go" style="min-height:56px;font-size:18px"></button>
+      <p class="hint">Caixas usadas no mapa: caixa básica e Caminhos Obscuros. O app indica cada peça pelo número na hora de montar o mapa.</p>
+    </div></div>`;
+    const upd = () => {
+      document.querySelectorAll('[data-hp]').forEach(b => {
+        const i = chosen.indexOf(b.dataset.hp);
+        b.setAttribute('aria-pressed', i >= 0);
+        b.querySelector('b').textContent = i >= 0 ? i + 1 : '';
+        b.disabled = i < 0 && chosen.length >= 5;
+      });
+      $('#hcnt').textContent = `${chosen.length} de 5`;
+      const go = $('#go'), ok = chosen.length >= 2;
+      go.disabled = !ok;
+      go.textContent = ok ? `${ongoing ? 'Começar partida nova' : 'Começar'} com ${chosen.length} heróis` : 'Escolha pelo menos 2 heróis';
+      try { localStorage.setItem(PICK_KEY, JSON.stringify(chosen)); } catch(e) {}
+    };
+    document.querySelectorAll('[data-hp]').forEach(b => b.onclick = () => {
+      const n = b.dataset.hp, i = chosen.indexOf(n);
+      if (i >= 0) chosen.splice(i, 1); else if (chosen.length < 5) chosen.push(n);
+      upd();
+    });
+    upd();
+    const c = document.getElementById('cont'); if (c) c.onclick = () => { S = saved; U = []; Q.length = 0; cur = null; baseAt = saved.at || 0; quit = false; mark(); render(); };
+    document.getElementById('go').onclick = () => {
+      if (chosen.length < 2) return;
+      S = fresh(chosen.slice()); U = []; baseAt = 0; quit = false;
+      placeTile('T1', true); placeTile('T2', false); placeTile('T3', false);
+      Object.values(S.tiles).forEach(t => t.isNew = false);
+      addTok('T1', 'person', 'hrodwyn', 'Hrodwyn', 'T1:2');
+      S.hpos = S.heroes.map(() => 'T1:0'); sel = null; VB = null;
+      S.phase = 'action';
+      logIt('Abertura', INTRO);
+      $('#top').hidden = false;
+      render();
+      show({kick:'Capítulo Um', title:ADV, story:INTRO});
+      show({kick:'Preparação', title:'A orla', tilesNew:['T1','T2','T3'], notes:[
+        {c:'inst', t:`A ${pc('T1')} é o ponto de partida: coloque todos os heróis nela e 1 ficha de pessoa (Hrodwyn).`},
+        {c:'inst', t:`Encoste as peças ${TILES.T2.peca} e ${TILES.T3.peca} na ${pc('T1')}, cada uma com 1 ficha de exploração.`},
+        {c:'', t:'O mapa do app mostra onde fica cada peça, ficha, inimigo e herói. Para acompanhar a mesa, toque num herói ou inimigo e depois no espaço para onde ele foi.'},
+        {c:'', t:'Objetivo: ' + OBJ[1].t + '. ' + OBJ[1].r}]});
+    };
+  };
+  draw();
+}
+
+/* ============ INÍCIO ============ */
+const start = data => {
+  S = (data && data.S && data.S.h) ? norm(data.S) : (norm(load()) || {phase:'setup'});
+  if (S.end || !S.h) { S = {phase:'setup'}; }
+  startScreen();
+  cloudInit();
+};
+try { window.claude?.hot?.snapshot(() => ({S})); } catch(e) {}
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+if (window.claude?.use) window.claude.use('tts').then(t => { tts = t; }).catch(() => {});
+}
+</script>
+</body>
+</html>
